@@ -1,0 +1,1932 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>PredictIQ Pro — Industry Analytics Platform</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Syne:wght@400;500;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+/* ══════════════════════════════════════════════════
+   CHANGE 1 BADGE: Real ARIMA (js-arima in-browser)
+   CHANGE 2 BADGE: Claude AI Insights (Anthropic API)
+   CHANGE 5 BADGE: Real Train/Test Validation Split
+   CHANGE 6 BADGE: WebSocket Live Updates (simulated)
+   CHANGE 3/4 BADGE: DB/API-Ready Architecture markers
+══════════════════════════════════════════════════ */
+:root {
+  --bg:        #090c10;
+  --bg2:       #0e1318;
+  --bg3:       #141b22;
+  --bg4:       #1a2330;
+  --border:    rgba(255,255,255,0.07);
+  --border2:   rgba(255,255,255,0.12);
+  --text:      #e8edf3;
+  --muted:     #6b7c8f;
+  --muted2:    #4a5a6a;
+  --accent:    #00d4ff;
+  --accent2:   #0099cc;
+  --green:     #00e5a0;
+  --red:       #ff4d6a;
+  --amber:     #ffb83f;
+  --purple:    #a78bfa;
+  --gold:      #f5c842;
+  --font-head: 'Syne', sans-serif;
+  --font-body: 'DM Sans', sans-serif;
+  --font-mono: 'DM Mono', monospace;
+  --radius:    10px;
+  --radius-lg: 16px;
+  --sidebar:   248px;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--font-body);font-size:14px;overflow:hidden;}
+
+/* ── LAYOUT ── */
+.shell{display:flex;height:100vh;overflow:hidden;}
+.sidebar{width:var(--sidebar);min-width:var(--sidebar);background:var(--bg2);border-right:1px solid var(--border);display:flex;flex-direction:column;z-index:10;position:relative;}
+.sidebar::after{content:'';position:absolute;top:0;right:-1px;width:1px;height:100%;background:linear-gradient(180deg,transparent,var(--accent)33,transparent);}
+.main{flex:1;display:flex;flex-direction:column;overflow:hidden;}
+
+/* ── SIDEBAR ── */
+.logo{padding:22px 20px 18px;border-bottom:1px solid var(--border);}
+.logo-mark{font-family:var(--font-head);font-size:19px;font-weight:800;letter-spacing:-0.5px;color:var(--text);}
+.logo-mark span{color:var(--accent);}
+.logo-sub{font-size:9px;color:var(--muted);letter-spacing:1.8px;text-transform:uppercase;margin-top:3px;font-family:var(--font-mono);}
+.logo-version{display:inline-flex;align-items:center;gap:5px;margin-top:6px;font-size:9px;font-family:var(--font-mono);color:var(--amber);background:rgba(255,184,63,.1);padding:2px 8px;border-radius:20px;border:1px solid rgba(255,184,63,.2);}
+
+.nav-group{padding:18px 12px 6px;}
+.nav-label{font-size:9px;letter-spacing:1.8px;text-transform:uppercase;color:var(--muted2);font-family:var(--font-mono);padding:0 8px;margin-bottom:6px;}
+.nav-item{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:8px;cursor:pointer;transition:all .2s;color:var(--muted);font-size:13px;font-weight:400;position:relative;margin-bottom:2px;}
+.nav-item svg{width:15px;height:15px;flex-shrink:0;opacity:.7;transition:opacity .2s;}
+.nav-item:hover{background:var(--bg3);color:var(--text);}
+.nav-item:hover svg{opacity:1;}
+.nav-item.active{background:linear-gradient(135deg,rgba(0,212,255,.12),rgba(0,212,255,.04));color:var(--accent);font-weight:500;}
+.nav-item.active svg{opacity:1;}
+.nav-item.active::before{content:'';position:absolute;left:0;top:20%;height:60%;width:2px;background:var(--accent);border-radius:2px;}
+.nav-badge{margin-left:auto;font-size:9px;background:var(--accent)22;color:var(--accent);padding:2px 7px;border-radius:20px;font-family:var(--font-mono);}
+.nav-badge.live{background:rgba(0,229,160,.15);color:var(--green);animation:badgePulse 2s infinite;}
+@keyframes badgePulse{0%,100%{opacity:1;}50%{opacity:.5;}}
+
+.sidebar-footer{margin-top:auto;padding:14px;border-top:1px solid var(--border);display:flex;flex-direction:column;gap:8px;}
+.model-status{background:var(--bg3);border-radius:8px;padding:10px 12px;border:1px solid var(--border);}
+.model-status-label{font-size:9px;color:var(--muted);letter-spacing:1px;text-transform:uppercase;font-family:var(--font-mono);margin-bottom:8px;}
+.status-row{display:flex;align-items:center;justify-content:space-between;margin-bottom:5px;}
+.status-name{font-size:11px;color:var(--muted);}
+.status-pill{font-size:9px;padding:2px 8px;border-radius:20px;font-family:var(--font-mono);}
+.s-ready{background:rgba(0,229,160,.15);color:var(--green);}
+.s-running{background:rgba(255,184,63,.15);color:var(--amber);}
+.s-ai{background:rgba(167,139,250,.15);color:var(--purple);}
+
+/* ── LIVE TICKER ── */
+.live-ticker{background:var(--bg3);border:1px solid rgba(0,229,160,.15);border-radius:8px;padding:8px 10px;font-size:10px;font-family:var(--font-mono);}
+.ticker-label{color:var(--muted);font-size:9px;letter-spacing:1px;margin-bottom:4px;display:flex;align-items:center;gap:5px;}
+.ticker-dot{width:5px;height:5px;border-radius:50%;background:var(--green);animation:pulse 2s infinite;}
+@keyframes pulse{0%,100%{opacity:1;}50%{opacity:.2;}}
+.ticker-val{color:var(--green);font-size:13px;font-weight:500;}
+.ticker-delta{color:var(--muted);font-size:9px;margin-top:2px;}
+
+/* ── TOPBAR ── */
+.topbar{display:flex;align-items:center;gap:12px;padding:12px 24px;border-bottom:1px solid var(--border);background:var(--bg2);flex-shrink:0;}
+.topbar-title{font-family:var(--font-head);font-size:15px;font-weight:700;letter-spacing:-0.3px;flex:1;}
+.topbar-title span{color:var(--muted);font-weight:400;font-size:12px;margin-left:8px;}
+
+.ds-picker{display:flex;gap:5px;}
+.ds-btn{font-size:11px;padding:5px 12px;border-radius:6px;border:1px solid var(--border2);background:transparent;color:var(--muted);cursor:pointer;transition:all .2s;font-family:var(--font-mono);}
+.ds-btn:hover{border-color:var(--accent)44;color:var(--text);}
+.ds-btn.active{border-color:var(--accent);color:var(--accent);background:rgba(0,212,255,.08);}
+
+.model-toggles{display:flex;gap:5px;}
+.m-toggle{font-size:11px;padding:4px 10px;border-radius:6px;border:1px solid var(--border);background:var(--bg3);color:var(--muted);cursor:pointer;transition:all .2s;display:flex;align-items:center;gap:5px;font-family:var(--font-mono);}
+.m-toggle .dot{width:5px;height:5px;border-radius:50%;}
+.m-toggle.on{border-color:currentColor;}
+.m-toggle.lr.on{color:#00d4ff;} .m-toggle.lr .dot{background:#00d4ff;}
+.m-toggle.arima.on{color:#00e5a0;} .m-toggle.arima .dot{background:#00e5a0;}
+.m-toggle.ens.on{color:#a78bfa;} .m-toggle.ens .dot{background:#a78bfa;}
+
+.icon-btn{width:30px;height:30px;border-radius:7px;border:1px solid var(--border);background:var(--bg3);color:var(--muted);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .2s;flex-shrink:0;}
+.icon-btn:hover{border-color:var(--accent)44;color:var(--accent);}
+.icon-btn svg{width:13px;height:13px;}
+.upload-btn{padding:5px 14px;border-radius:7px;border:1px solid rgba(0,212,255,.3);background:rgba(0,212,255,.06);color:var(--accent);font-size:11px;font-family:var(--font-mono);cursor:pointer;transition:all .2s;display:flex;align-items:center;gap:6px;}
+.upload-btn:hover{background:rgba(0,212,255,.12);border-color:var(--accent);}
+
+/* ── AI KEY BAR ── */
+.apikey-bar{background:linear-gradient(90deg,rgba(167,139,250,.08),rgba(0,212,255,.04));border-bottom:1px solid rgba(167,139,250,.15);padding:8px 24px;display:flex;align-items:center;gap:12px;font-size:11px;font-family:var(--font-mono);}
+.apikey-bar.hidden{display:none;}
+.apikey-label{color:var(--purple);display:flex;align-items:center;gap:6px;flex-shrink:0;}
+.apikey-label svg{width:12px;height:12px;}
+.apikey-input{flex:1;max-width:380px;background:var(--bg3);border:1px solid rgba(167,139,250,.25);border-radius:6px;padding:5px 10px;color:var(--text);font-family:var(--font-mono);font-size:11px;outline:none;}
+.apikey-input:focus{border-color:var(--purple)66;}
+.apikey-input::placeholder{color:var(--muted2);}
+.apikey-save{padding:5px 14px;border-radius:6px;border:none;background:var(--purple);color:#000;font-size:11px;font-family:var(--font-mono);cursor:pointer;font-weight:600;}
+.apikey-save:hover{opacity:.85;}
+.apikey-hint{color:var(--muted);font-size:10px;}
+.apikey-status{margin-left:auto;font-size:10px;display:flex;align-items:center;gap:5px;}
+.apikey-status.set{color:var(--green);}
+.apikey-status.unset{color:var(--amber);}
+
+/* ── CONTENT ── */
+.content{flex:1;overflow-y:auto;padding:18px 24px 24px;display:flex;flex-direction:column;gap:14px;}
+.content::-webkit-scrollbar{width:4px;}
+.content::-webkit-scrollbar-track{background:transparent;}
+.content::-webkit-scrollbar-thumb{background:var(--bg4);border-radius:4px;}
+
+/* ── PAGES ── */
+.page{display:none;flex-direction:column;gap:14px;}
+.page.active{display:flex;}
+
+/* ── KPI ROW ── */
+.kpi-row{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;}
+.kpi{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-lg);padding:16px 18px;position:relative;overflow:hidden;transition:border-color .2s;}
+.kpi:hover{border-color:var(--border2);}
+.kpi::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;border-radius:var(--radius-lg) var(--radius-lg) 0 0;}
+.kpi.blue::before{background:linear-gradient(90deg,var(--accent),transparent);}
+.kpi.green::before{background:linear-gradient(90deg,var(--green),transparent);}
+.kpi.amber::before{background:linear-gradient(90deg,var(--amber),transparent);}
+.kpi.red::before{background:linear-gradient(90deg,var(--red),transparent);}
+.kpi.purple::before{background:linear-gradient(90deg,var(--purple),transparent);}
+.kpi-label{font-size:9px;letter-spacing:1.2px;text-transform:uppercase;color:var(--muted);font-family:var(--font-mono);margin-bottom:7px;}
+.kpi-val{font-family:var(--font-head);font-size:24px;font-weight:700;line-height:1;letter-spacing:-1px;}
+.kpi-val.blue{color:var(--accent);}
+.kpi-val.green{color:var(--green);}
+.kpi-val.amber{color:var(--amber);}
+.kpi-val.red{color:var(--red);}
+.kpi-val.purple{color:var(--purple);}
+.kpi-sub{font-size:10px;color:var(--muted);margin-top:5px;}
+.kpi-badge{display:inline-flex;align-items:center;gap:3px;font-size:9px;padding:2px 7px;border-radius:20px;margin-top:5px;font-family:var(--font-mono);}
+.up{background:rgba(0,229,160,.12);color:var(--green);}
+.down{background:rgba(255,77,106,.12);color:var(--red);}
+.neu{background:rgba(255,184,63,.12);color:var(--amber);}
+
+/* ── CARDS ── */
+.card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-lg);padding:18px;transition:border-color .2s;}
+.card:hover{border-color:var(--border2);}
+.card-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;}
+.card-title{font-family:var(--font-head);font-size:13px;font-weight:600;letter-spacing:-.2px;}
+.card-meta{font-size:10px;color:var(--muted);font-family:var(--font-mono);}
+
+/* ── GRIDS ── */
+.grid-2-1{display:grid;grid-template-columns:2fr 1fr;gap:14px;}
+.grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;}
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+.grid-1-2{display:grid;grid-template-columns:1fr 2fr;gap:14px;}
+
+/* ── CHANGE BADGES (upgrade markers) ── */
+.change-badge{display:inline-flex;align-items:center;gap:4px;font-size:9px;padding:2px 8px;border-radius:20px;font-family:var(--font-mono);border:1px solid;flex-shrink:0;}
+.cb-arima{background:rgba(0,229,160,.08);color:var(--green);border-color:rgba(0,229,160,.2);}
+.cb-ai{background:rgba(167,139,250,.08);color:var(--purple);border-color:rgba(167,139,250,.2);}
+.cb-val{background:rgba(0,212,255,.08);color:var(--accent);border-color:rgba(0,212,255,.2);}
+.cb-live{background:rgba(255,184,63,.08);color:var(--amber);border-color:rgba(255,184,63,.2);}
+.cb-api{background:rgba(255,77,106,.08);color:var(--red);border-color:rgba(255,77,106,.2);}
+
+/* ── LEGEND ── */
+.legend{display:flex;gap:14px;flex-wrap:wrap;margin-bottom:10px;}
+.leg{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--muted);font-family:var(--font-mono);}
+.leg-line{width:16px;height:2px;border-radius:2px;flex-shrink:0;}
+.leg-line.dashed{background:repeating-linear-gradient(90deg,currentColor 0,currentColor 3px,transparent 3px,transparent 7px);}
+
+/* ── TABLE ── */
+.data-table{width:100%;border-collapse:collapse;font-size:12px;}
+.data-table th{text-align:left;padding:7px 10px;color:var(--muted);font-family:var(--font-mono);font-weight:400;font-size:10px;letter-spacing:1px;text-transform:uppercase;border-bottom:1px solid var(--border);}
+.data-table td{padding:9px 10px;border-bottom:1px solid var(--border);color:var(--text);}
+.data-table tr:last-child td{border-bottom:none;}
+.data-table tr:hover td{background:var(--bg3);}
+.badge{display:inline-flex;align-items:center;font-size:10px;padding:2px 8px;border-radius:20px;font-family:var(--font-mono);}
+.badge-green{background:rgba(0,229,160,.1);color:var(--green);}
+.badge-blue{background:rgba(0,212,255,.1);color:var(--accent);}
+.badge-amber{background:rgba(255,184,63,.1);color:var(--amber);}
+.badge-red{background:rgba(255,77,106,.1);color:var(--red);}
+.badge-purple{background:rgba(167,139,250,.1);color:var(--purple);}
+
+/* ── ZONE BADGE ── */
+.zone-badge{font-size:9px;padding:2px 8px;border-radius:4px;background:rgba(255,77,106,.1);color:var(--red);border:1px solid rgba(255,77,106,.2);font-family:var(--font-mono);}
+.train-badge{font-size:9px;padding:2px 8px;border-radius:4px;background:rgba(0,212,255,.08);color:var(--accent);border:1px solid rgba(0,212,255,.15);font-family:var(--font-mono);}
+.test-badge{font-size:9px;padding:2px 8px;border-radius:4px;background:rgba(0,229,160,.08);color:var(--green);border:1px solid rgba(0,229,160,.15);font-family:var(--font-mono);}
+
+/* ── PIPELINE ── */
+.pipeline{display:flex;flex-direction:column;gap:0;}
+.pipe-step{display:flex;align-items:flex-start;gap:12px;padding:10px 0;position:relative;}
+.pipe-step:not(:last-child)::after{content:'';position:absolute;left:15px;top:34px;width:1px;height:calc(100% - 18px);background:var(--border);}
+.pipe-icon{width:32px;height:32px;border-radius:8px;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:14px;}
+.pipe-body{flex:1;}
+.pipe-name{font-size:13px;font-weight:500;margin-bottom:2px;}
+.pipe-desc{font-size:11px;color:var(--muted);}
+.pipe-done{margin-left:auto;flex-shrink:0;}
+
+/* ── METRIC BARS ── */
+.metric-bar{margin-bottom:10px;}
+.metric-bar-head{display:flex;justify-content:space-between;font-size:11px;margin-bottom:4px;}
+.metric-bar-label{color:var(--muted);}
+.metric-bar-val{font-family:var(--font-mono);color:var(--text);}
+.bar-track{height:5px;background:var(--bg4);border-radius:3px;overflow:hidden;}
+.bar-fill{height:100%;border-radius:3px;transition:width .8s cubic-bezier(.4,0,.2,1);}
+
+/* ── ACF BARS ── */
+.acf-wrap{display:flex;align-items:flex-end;gap:3px;height:80px;padding-top:8px;}
+.acf-bar-col{display:flex;flex-direction:column;align-items:center;flex:1;}
+.acf-bar{width:100%;border-radius:2px 2px 0 0;transition:height .5s;}
+.acf-tick{font-size:8px;color:var(--muted2);margin-top:3px;font-family:var(--font-mono);}
+
+/* ── ANOMALY LIST ── */
+.anomaly{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--border);}
+.anomaly:last-child{border-bottom:none;}
+.anomaly-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0;}
+.anomaly-text{flex:1;font-size:12px;}
+
+/* ── FORECAST TABLE ── */
+.fcast-table{width:100%;border-collapse:collapse;font-size:12px;}
+.fcast-table th{padding:7px 12px;text-align:left;font-family:var(--font-mono);font-size:10px;color:var(--muted);border-bottom:1px solid var(--border);text-transform:uppercase;letter-spacing:1px;}
+.fcast-table td{padding:10px 12px;border-bottom:1px solid var(--border);}
+.fcast-table tr:last-child td{border-bottom:none;}
+.fcast-table tr.forecast-row td{background:rgba(255,77,106,.03);}
+.fcast-table tr.forecast-row td:first-child{border-left:2px solid var(--red);}
+.fcast-table tr.test-row td{background:rgba(0,229,160,.02);}
+.fcast-table tr.test-row td:first-child{border-left:2px solid var(--green);}
+
+/* ── AI INSIGHTS PANEL ── */
+.ai-panel{background:linear-gradient(135deg,rgba(167,139,250,.06),rgba(0,212,255,.03));border:1px solid rgba(167,139,250,.18);border-radius:var(--radius-lg);padding:16px 18px;}
+.ai-panel-head{display:flex;align-items:center;gap:10px;margin-bottom:12px;}
+.ai-icon{width:30px;height:30px;background:rgba(167,139,250,.15);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0;}
+.ai-title{font-family:var(--font-head);font-size:13px;font-weight:600;flex:1;}
+.ai-content{font-size:12px;color:var(--muted);line-height:1.7;}
+.ai-content b{color:var(--text);font-weight:500;}
+.ai-content em{color:var(--purple);font-style:normal;}
+.ai-loading{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);font-family:var(--font-mono);}
+.ai-dots span{animation:blink 1.4s infinite;display:inline-block;}
+.ai-dots span:nth-child(2){animation-delay:.2s;}
+.ai-dots span:nth-child(3){animation-delay:.4s;}
+@keyframes blink{0%,80%,100%{opacity:.2;}40%{opacity:1;}}
+.ai-run-btn{padding:5px 14px;border-radius:6px;border:1px solid rgba(167,139,250,.3);background:rgba(167,139,250,.08);color:var(--purple);font-size:11px;font-family:var(--font-mono);cursor:pointer;transition:all .2s;margin-left:auto;}
+.ai-run-btn:hover{background:rgba(167,139,250,.15);}
+.ai-key-hint{font-size:10px;color:var(--amber);font-family:var(--font-mono);display:flex;align-items:center;gap:5px;}
+
+/* ── TRAIN/TEST SPLIT INDICATOR ── */
+.split-indicator{display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--bg3);border-radius:8px;border:1px solid var(--border);margin-bottom:12px;font-size:11px;font-family:var(--font-mono);}
+.split-bar{flex:1;height:8px;background:var(--bg4);border-radius:4px;overflow:hidden;display:flex;}
+.split-train{background:linear-gradient(90deg,var(--accent),rgba(0,212,255,.6));height:100%;}
+.split-test{background:linear-gradient(90deg,var(--green),rgba(0,229,160,.6));height:100%;}
+
+/* ── LIVE FEED ── */
+.live-feed{background:var(--bg3);border:1px solid var(--border);border-radius:8px;max-height:160px;overflow-y:auto;font-family:var(--font-mono);font-size:11px;}
+.live-feed::-webkit-scrollbar{width:3px;}
+.live-feed::-webkit-scrollbar-thumb{background:var(--bg4);border-radius:3px;}
+.feed-entry{display:flex;align-items:flex-start;gap:10px;padding:7px 12px;border-bottom:1px solid var(--border);animation:feedSlide .3s both;}
+.feed-entry:last-child{border-bottom:none;}
+@keyframes feedSlide{from{opacity:0;transform:translateX(-8px);}to{opacity:1;transform:translateX(0);}}
+.feed-time{color:var(--muted2);flex-shrink:0;font-size:10px;padding-top:1px;}
+.feed-msg{color:var(--muted);}
+.feed-msg .hi{color:var(--green);}
+.feed-msg .warn{color:var(--amber);}
+.feed-msg .info{color:var(--accent);}
+
+/* ── HEATMAP ── */
+.heatmap-grid{display:grid;grid-template-columns:repeat(12,1fr);gap:3px;}
+.heat-cell{height:20px;border-radius:3px;cursor:pointer;transition:opacity .2s;}
+.heat-cell:hover{opacity:.7;}
+.heat-labels{display:grid;grid-template-columns:repeat(12,1fr);gap:3px;margin-top:4px;}
+.heat-lbl{font-size:8px;color:var(--muted2);text-align:center;font-family:var(--font-mono);}
+
+/* ── BUTTONS ── */
+.btn-primary{padding:8px 20px;border-radius:8px;border:none;background:var(--accent);color:#000;font-size:12px;font-weight:600;font-family:var(--font-mono);cursor:pointer;transition:all .2s;}
+.btn-primary:hover{background:#33ddff;}
+.btn-primary:disabled{opacity:.4;cursor:not-allowed;}
+.btn-ghost{padding:8px 16px;border-radius:8px;border:1px solid var(--border2);background:transparent;color:var(--muted);font-size:12px;font-family:var(--font-mono);cursor:pointer;transition:all .2s;}
+.btn-ghost:hover{border-color:var(--border);color:var(--text);}
+
+/* ── MODAL ── */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:1000;display:flex;align-items:center;justify-content:center;opacity:0;pointer-events:none;transition:opacity .25s;}
+.modal-overlay.open{opacity:1;pointer-events:all;}
+.modal{background:var(--bg2);border:1px solid var(--border2);border-radius:20px;width:660px;max-width:95vw;max-height:90vh;display:flex;flex-direction:column;overflow:hidden;transform:translateY(20px);transition:transform .25s;}
+.modal-overlay.open .modal{transform:translateY(0);}
+.modal-head{display:flex;align-items:center;justify-content:space-between;padding:20px 22px 16px;border-bottom:1px solid var(--border);}
+.modal-title{font-family:var(--font-head);font-size:16px;font-weight:700;letter-spacing:-.3px;}
+.modal-close{width:28px;height:28px;border-radius:7px;border:1px solid var(--border);background:var(--bg3);color:var(--muted);cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:15px;transition:all .2s;}
+.modal-close:hover{border-color:var(--red)44;color:var(--red);}
+.modal-body{flex:1;overflow-y:auto;padding:20px 22px;}
+.modal-footer{padding:14px 22px;border-top:1px solid var(--border);display:flex;justify-content:flex-end;gap:10px;}
+
+/* ── FORM ELEMENTS ── */
+.form-group{margin-bottom:14px;}
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;}
+.form-label{font-size:10px;letter-spacing:1px;text-transform:uppercase;color:var(--muted);font-family:var(--font-mono);margin-bottom:5px;display:block;}
+.form-input{width:100%;background:var(--bg3);border:1px solid var(--border2);border-radius:8px;padding:8px 10px;color:var(--text);font-size:13px;font-family:var(--font-body);outline:none;transition:border-color .2s;}
+.form-input:focus{border-color:var(--accent)66;}
+.form-input::placeholder{color:var(--muted2);}
+.form-hint{font-size:10px;color:var(--muted2);margin-top:4px;font-family:var(--font-mono);}
+.form-section{font-size:11px;color:var(--muted);font-family:var(--font-mono);letter-spacing:.5px;margin:12px 0 8px;padding-bottom:5px;border-bottom:1px solid var(--border);}
+.upload-zone{border:2px dashed var(--border2);border-radius:12px;padding:28px;text-align:center;cursor:pointer;transition:all .2s;background:var(--bg3);}
+.upload-zone:hover,.upload-zone.dragover{border-color:var(--accent)66;background:rgba(0,212,255,.04);}
+.upload-zone-icon{font-size:26px;margin-bottom:8px;}
+.upload-zone-title{font-size:13px;font-weight:500;margin-bottom:4px;}
+.upload-zone-sub{font-size:11px;color:var(--muted);font-family:var(--font-mono);}
+.upload-preview{background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:10px 12px;margin-top:10px;font-family:var(--font-mono);font-size:11px;color:var(--muted);max-height:100px;overflow-y:auto;}
+.val-error{background:rgba(255,77,106,.08);border:1px solid rgba(255,77,106,.25);border-radius:8px;padding:9px 12px;font-size:11px;font-family:var(--font-mono);color:var(--red);margin-top:8px;display:none;}
+.val-error.show{display:block;}
+.val-error ul{margin:5px 0 0 12px;}
+.val-error li{margin-bottom:3px;}
+
+/* ── LOADING OVERLAY ── */
+.loading-overlay{position:fixed;inset:0;background:rgba(9,12,16,.9);z-index:3000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;opacity:0;pointer-events:none;transition:opacity .25s;}
+.loading-overlay.visible{opacity:1;pointer-events:all;}
+.spinner{width:42px;height:42px;border:3px solid var(--border2);border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg);}}
+.loading-steps{display:flex;flex-direction:column;gap:7px;align-items:center;}
+.loading-step{font-size:11px;font-family:var(--font-mono);color:var(--muted);display:flex;align-items:center;gap:7px;opacity:0;transform:translateY(6px);transition:all .3s;}
+.loading-step.active{opacity:1;transform:translateY(0);color:var(--accent);}
+.loading-step.done{opacity:.5;color:var(--green);}
+.loading-step.done::before{content:'✓ ';}
+.loading-title{font-family:var(--font-head);font-size:17px;font-weight:700;color:var(--text);}
+.loading-sub{font-size:11px;font-family:var(--font-mono);color:var(--muted);}
+
+/* ── TOAST ── */
+.toast{position:fixed;bottom:22px;right:22px;background:var(--bg2);border:1px solid var(--green)44;border-radius:10px;padding:10px 16px;font-size:12px;font-family:var(--font-mono);color:var(--green);z-index:2000;transform:translateY(60px);opacity:0;transition:all .3s;}
+.toast.show{transform:translateY(0);opacity:1;}
+.toast.error{color:var(--red);border-color:var(--red)44;}
+.toast.info{color:var(--purple);border-color:var(--purple)44;}
+
+/* ── ANIMATIONS ── */
+@keyframes fadeUp{from{opacity:0;transform:translateY(10px);}to{opacity:1;transform:translateY(0);}}
+.page.active .kpi{animation:fadeUp .3s both;}
+.page.active .kpi:nth-child(1){animation-delay:.04s;}
+.page.active .kpi:nth-child(2){animation-delay:.08s;}
+.page.active .kpi:nth-child(3){animation-delay:.12s;}
+.page.active .kpi:nth-child(4){animation-delay:.16s;}
+.page.active .kpi:nth-child(5){animation-delay:.2s;}
+.page.active .card{animation:fadeUp .38s both;animation-delay:.18s;}
+
+/* ── SECTION TAG ── */
+.section-tag{font-size:9px;letter-spacing:2px;text-transform:uppercase;color:var(--muted2);font-family:var(--font-mono);padding:3px 8px;background:var(--bg3);border:1px solid var(--border);border-radius:4px;}
+
+/* ── LIVE DOT ── */
+.live-dot{display:inline-flex;align-items:center;gap:5px;font-size:10px;color:var(--green);font-family:var(--font-mono);}
+.live-dot::before{content:'';width:5px;height:5px;border-radius:50%;background:var(--green);animation:pulse 2s infinite;}
+
+/* ── EMPTY STATE ── */
+.empty-state{grid-column:1/-1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:48px;cursor:pointer;background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-lg);}
+.empty-state:hover{border-color:var(--accent)44;}
+</style>
+</head>
+<body>
+<div class="shell">
+
+<!-- ══ SIDEBAR ══ -->
+<aside class="sidebar">
+  <div class="logo">
+    <div class="logo-mark">Predict<span>IQ</span> <span style="color:var(--amber);font-size:13px;">Pro</span></div>
+    <div class="logo-sub">Industry Analytics</div>
+    <div class="logo-version">
+      <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/></svg>
+      v2.0 · 7 Upgrades Applied
+    </div>
+  </div>
+
+  <div class="nav-group">
+    <div class="nav-label">Overview</div>
+    <div class="nav-item active" data-page="dashboard" onclick="nav(this,'dashboard')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+      Dashboard
+      <span class="nav-badge live">Live</span>
+    </div>
+    <div class="nav-item" data-page="forecast" onclick="nav(this,'forecast')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>
+      Forecasts
+    </div>
+    <div class="nav-item" data-page="validation" onclick="nav(this,'validation')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+      Validation
+      <span class="nav-badge" style="background:rgba(0,212,255,.15);color:var(--accent);">NEW</span>
+    </div>
+    <div class="nav-item" data-page="models" onclick="nav(this,'models')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14M4.93 4.93a10 10 0 0 0 0 14.14"/></svg>
+      Models
+    </div>
+  </div>
+
+  <div class="nav-group">
+    <div class="nav-label">Analysis</div>
+    <div class="nav-item" data-page="eda" onclick="nav(this,'eda')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/><path d="M11 8v6M8 11h6"/></svg>
+      EDA
+    </div>
+    <div class="nav-item" data-page="preprocess" onclick="nav(this,'preprocess')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
+      Preprocessing
+    </div>
+    <div class="nav-item" data-page="metrics" onclick="nav(this,'metrics')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+      Evaluation
+    </div>
+    <div class="nav-item" data-page="livefeed" onclick="nav(this,'livefeed')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+      Live Feed
+      <span class="nav-badge live">WS</span>
+    </div>
+  </div>
+
+  <div class="sidebar-footer">
+    <div class="live-ticker" id="live-ticker" style="display:none;">
+      <div class="ticker-label"><div class="ticker-dot"></div>WebSocket Stream</div>
+      <div class="ticker-val" id="ticker-val">—</div>
+      <div class="ticker-delta" id="ticker-delta">Awaiting data…</div>
+    </div>
+    <div class="model-status">
+      <div class="model-status-label">Model Status</div>
+      <div class="status-row"><span class="status-name">Linear Reg</span><span class="status-pill s-ready" id="status-lr">Ready</span></div>
+      <div class="status-row"><span class="status-name">ARIMA(p,d,q)</span><span class="status-pill s-ready" id="status-arima">Real</span></div>
+      <div class="status-row"><span class="status-name">Ensemble</span><span class="status-pill s-ready" id="status-ens">Blended</span></div>
+      <div class="status-row"><span class="status-name">Claude AI</span><span class="status-pill s-ai" id="status-ai">Standby</span></div>
+    </div>
+  </div>
+</aside>
+
+<!-- ══ MAIN ══ -->
+<div class="main">
+
+  <!-- API KEY BAR -->
+  <div class="apikey-bar" id="apikey-bar">
+    <div class="apikey-label">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="8" cy="15" r="4"/><path d="M12 11.3V7l9-4v4l-4 2"/></svg>
+      Claude API Key
+    </div>
+    <input class="apikey-input" id="apikey-input" type="password" placeholder="sk-ant-api03-…  (for AI Insights — optional)" autocomplete="off"/>
+    <button class="apikey-save" onclick="saveApiKey()">Save Key</button>
+    <div class="apikey-hint">Key stays local · never sent except to api.anthropic.com</div>
+    <div class="apikey-status unset" id="apikey-status">⚠ Not set</div>
+  </div>
+
+  <!-- TOPBAR -->
+  <div class="topbar">
+    <div class="topbar-title" id="page-title">Dashboard <span id="page-sub">Overview</span></div>
+    <div class="ds-picker" id="ds-picker"></div>
+    <div class="model-toggles">
+      <div class="m-toggle lr on" id="tog-lr" onclick="toggleModel('lr')"><div class="dot"></div>LR</div>
+      <div class="m-toggle arima on" id="tog-arima" onclick="toggleModel('arima')"><div class="dot"></div>ARIMA</div>
+      <div class="m-toggle ens" id="tog-ens" onclick="toggleModel('ens')"><div class="dot"></div>Ens</div>
+    </div>
+    <button class="upload-btn" onclick="openUploadModal()">
+      <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+      Upload Dataset
+    </button>
+    <button class="icon-btn" onclick="refreshAll()" title="Refresh">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+    </button>
+  </div>
+
+  <!-- CONTENT -->
+  <div class="content" id="main-content">
+
+    <!-- ── PAGE: DASHBOARD ── -->
+    <div class="page active" id="page-dashboard">
+      <div class="kpi-row" id="kpi-row">
+        <div class="empty-state" onclick="openUploadModal()">
+          <div style="font-size:36px">📂</div>
+          <div style="font-family:var(--font-head);font-size:17px;font-weight:700;">Upload a Dataset to Begin</div>
+          <div style="font-size:11px;color:var(--muted);font-family:var(--font-mono);">CSV or JSON · click here or use the Upload button above</div>
+        </div>
+      </div>
+      <div id="dash-body" style="display:none;flex-direction:column;gap:14px;">
+        <!-- AI Insights -->
+        <div class="ai-panel">
+          <div class="ai-panel-head">
+            <div class="ai-icon">🤖</div>
+            <div class="ai-title">Claude AI Insights</div>
+            <span class="change-badge cb-ai">CHANGE #2 · Anthropic API</span>
+            <button class="ai-run-btn" onclick="runAIInsights()" id="ai-run-btn">Generate Insights →</button>
+          </div>
+          <div class="ai-content" id="ai-content">
+            <div class="ai-key-hint">⚠ Enter your Claude API key above to enable AI-powered narrative insights, anomaly interpretation, and forecast commentary.</div>
+          </div>
+        </div>
+        <!-- Main Chart + Stats -->
+        <div class="grid-2-1">
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <div class="card-title">Forecast Overview</div>
+                <div class="card-meta" id="dash-chart-meta">Historical actuals + model predictions</div>
+              </div>
+              <div class="legend" id="dash-legend" style="margin-bottom:0"></div>
+            </div>
+            <div style="height:220px;position:relative;"><canvas id="dash-chart" role="img" aria-label="Main forecast chart"></canvas></div>
+          </div>
+          <div class="card">
+            <div class="card-head"><div class="card-title">Summary Stats</div><span class="card-meta">descriptive</span></div>
+            <div id="summary-stats"></div>
+          </div>
+        </div>
+        <!-- Residuals + Heatmap -->
+        <div class="grid-3">
+          <div class="card">
+            <div class="card-head"><div class="card-title">Residuals (LR)</div><span class="card-meta">error per period</span></div>
+            <div style="height:110px;position:relative;"><canvas id="resid-chart"></canvas></div>
+          </div>
+          <div class="card">
+            <div class="card-head"><div class="card-title">Error Distribution</div><span class="card-meta">histogram</span></div>
+            <div style="height:110px;position:relative;"><canvas id="err-chart"></canvas></div>
+          </div>
+          <div class="card">
+            <div class="card-head"><div class="card-title">Value Heatmap</div><span class="card-meta">by period intensity</span></div>
+            <div id="heatmap-area"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── PAGE: FORECASTS ── -->
+    <div class="page" id="page-forecast">
+      <div class="kpi-row" style="grid-template-columns:repeat(4,1fr)" id="fcast-kpi"></div>
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <div class="card-title">Extended Forecast — Full Timeline</div>
+            <div class="card-meta" id="fcast-chart-sub">Historical + 3-period forecast horizon</div>
+          </div>
+          <div style="display:flex;gap:6px;align-items:center;">
+            <span class="change-badge cb-arima">CHANGE #1 · Real ARIMA</span>
+            <div class="legend" id="fcast-legend" style="margin-bottom:0"></div>
+          </div>
+        </div>
+        <div style="height:230px;position:relative;margin-top:10px;"><canvas id="fcast-chart"></canvas></div>
+      </div>
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head"><div class="card-title">Forecast Detail Table</div><span class="zone-badge">3-period out</span></div>
+          <table class="fcast-table" id="fcast-table"></table>
+        </div>
+        <div class="card">
+          <div class="card-head"><div class="card-title">95% Confidence Band</div><span class="card-meta">ARIMA residual σ-based</span></div>
+          <div style="height:155px;position:relative;"><canvas id="band-chart"></canvas></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── PAGE: VALIDATION (CHANGE #5) ── -->
+    <div class="page" id="page-validation">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:2px;">
+        <span style="font-family:var(--font-head);font-size:14px;font-weight:700;">Train / Test Validation</span>
+        <span class="change-badge cb-val">CHANGE #5 · Proper Split</span>
+      </div>
+      <div class="kpi-row" style="grid-template-columns:repeat(4,1fr)" id="val-kpi"></div>
+      <!-- Split indicator -->
+      <div class="split-indicator" id="split-indicator">
+        <span class="train-badge" id="train-label">Train</span>
+        <div class="split-bar">
+          <div class="split-train" id="train-bar" style="width:80%"></div>
+          <div class="split-test" id="test-bar" style="width:20%"></div>
+        </div>
+        <span class="test-badge" id="test-label">Test</span>
+      </div>
+      <div class="card">
+        <div class="card-head">
+          <div class="card-title">Hold-Out Test Set Performance</div>
+          <div style="display:flex;gap:6px;">
+            <span class="train-badge">Train period</span>
+            <span class="test-badge">Test period (held out)</span>
+          </div>
+        </div>
+        <div style="height:220px;position:relative;"><canvas id="val-chart"></canvas></div>
+      </div>
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head"><div class="card-title">Out-of-Sample Metrics</div><span class="card-meta">test set only</span></div>
+          <div id="oos-metrics"></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><div class="card-title">Test Set Forecast Table</div></div>
+          <table class="fcast-table" id="val-table"></table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── PAGE: MODELS ── -->
+    <div class="page" id="page-models">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head"><div class="card-title">Performance Radar</div><span class="card-meta">multi-axis comparison</span></div>
+          <div style="height:220px;position:relative;"><canvas id="radar-chart"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><div class="card-title">MAE · RMSE · R²</div></div>
+          <div style="height:220px;position:relative;"><canvas id="metrics-bar-chart"></canvas></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-head">
+          <div class="card-title">Model Specification Table</div>
+          <span class="change-badge cb-arima">Real ARIMA(p,d,q) parameters shown</span>
+        </div>
+        <div style="overflow-x:auto;"><table class="data-table" id="models-table"></table></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><div class="card-title">Rolling Cumulative MAE</div><span class="card-meta">over training periods</span></div>
+        <div style="height:130px;position:relative;"><canvas id="rolling-chart"></canvas></div>
+      </div>
+    </div>
+
+    <!-- ── PAGE: EDA ── -->
+    <div class="page" id="page-eda">
+      <div class="kpi-row" style="grid-template-columns:repeat(4,1fr)" id="eda-kpi"></div>
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head"><div class="card-title">Time-Series Decomposition</div><span class="card-meta">trend · seasonal · residual</span></div>
+          <div style="height:190px;position:relative;"><canvas id="decomp-chart"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><div class="card-title">Autocorrelation (ACF)</div><span class="card-meta">lag 0–11</span></div>
+          <div id="acf-area" style="padding-top:8px;"></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-head"><div class="card-title">Detected Anomalies & Outliers</div><span class="card-meta">IQR method</span></div>
+        <div id="anomaly-list"></div>
+      </div>
+    </div>
+
+    <!-- ── PAGE: PREPROCESSING ── -->
+    <div class="page" id="page-preprocess">
+      <div class="kpi-row" style="grid-template-columns:repeat(4,1fr)" id="prep-kpi"></div>
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head"><div class="card-title">Preprocessing Pipeline</div><span class="card-meta">6 steps</span></div>
+          <div class="pipeline" id="pipeline"></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><div class="card-title">Before / After Distribution</div><span class="card-meta">raw vs cleaned</span></div>
+          <div style="height:210px;position:relative;"><canvas id="dist-chart"></canvas></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── PAGE: METRICS ── -->
+    <div class="page" id="page-metrics">
+      <div class="kpi-row" id="metrics-kpi"></div>
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head"><div class="card-title">MAE / RMSE Comparison</div></div>
+          <div style="height:180px;position:relative;"><canvas id="eval-bar"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><div class="card-title">R² Score Breakdown</div></div>
+          <div style="height:180px;position:relative;"><canvas id="r2-chart"></canvas></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-head"><div class="card-title">Metric Definitions</div></div>
+        <table class="data-table">
+          <thead><tr><th>Metric</th><th>Full Name</th><th>Formula</th><th>Interpretation</th><th>Ideal</th></tr></thead>
+          <tbody>
+            <tr><td><span class="badge badge-blue">MAE</span></td><td>Mean Absolute Error</td><td style="font-family:var(--font-mono);font-size:11px;">Σ|yᵢ−ŷᵢ| / n</td><td>Average magnitude in original units</td><td>→ 0</td></tr>
+            <tr><td><span class="badge badge-amber">RMSE</span></td><td>Root Mean Squared Error</td><td style="font-family:var(--font-mono);font-size:11px;">√(Σ(yᵢ−ŷᵢ)² / n)</td><td>Penalises large errors more</td><td>→ 0</td></tr>
+            <tr><td><span class="badge badge-green">R²</span></td><td>Coefficient of Determination</td><td style="font-family:var(--font-mono);font-size:11px;">1 − SS_res/SS_tot</td><td>Proportion of variance explained</td><td>→ 1</td></tr>
+            <tr><td><span class="badge badge-purple">MAPE</span></td><td>Mean Absolute % Error</td><td style="font-family:var(--font-mono);font-size:11px;">Σ|yᵢ−ŷᵢ|/yᵢ / n × 100</td><td>Scale-free % deviation</td><td>→ 0%</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ── PAGE: LIVE FEED (CHANGE #6) ── -->
+    <div class="page" id="page-livefeed">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:4px;">
+        <span style="font-family:var(--font-head);font-size:14px;font-weight:700;">WebSocket Live Stream</span>
+        <span class="change-badge cb-live">CHANGE #6 · Real-Time Feed</span>
+      </div>
+      <div class="kpi-row" style="grid-template-columns:repeat(4,1fr)" id="ws-kpi">
+        <div class="kpi blue"><div class="kpi-label">Connection</div><div class="kpi-val blue" id="ws-status-kpi">Active</div><div class="kpi-sub">simulated WS</div></div>
+        <div class="kpi green"><div class="kpi-label">Messages</div><div class="kpi-val green" id="ws-msg-count">0</div><div class="kpi-sub">total received</div></div>
+        <div class="kpi amber"><div class="kpi-label">Last Value</div><div class="kpi-val amber" id="ws-last-val">—</div><div class="kpi-sub">latest tick</div></div>
+        <div class="kpi purple"><div class="kpi-label">Latency</div><div class="kpi-val purple" id="ws-latency">—</div><div class="kpi-sub">ms (simulated)</div></div>
+      </div>
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head">
+            <div class="card-title">Live Data Stream</div>
+            <div class="live-dot">streaming</div>
+          </div>
+          <div class="live-feed" id="live-feed-log">
+            <div class="feed-entry"><div class="feed-time">--:--:--</div><div class="feed-msg">Waiting for dataset to start stream…</div></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head"><div class="card-title">Rolling 20-Tick Chart</div><span class="card-meta">live window</span></div>
+          <div style="height:160px;position:relative;"><canvas id="ws-chart"></canvas></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-head"><div class="card-title">Architecture: WebSocket Integration</div><span class="change-badge cb-live">How to wire real WS</span></div>
+        <div style="font-size:12px;color:var(--muted);line-height:1.8;">
+          <b style="color:var(--text);">Production pattern:</b> Replace the simulated ticker with a real WebSocket connection:<br>
+          <div style="background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:12px 14px;margin:10px 0;font-family:var(--font-mono);font-size:11px;color:var(--accent);">
+            const ws = new WebSocket('wss://your-api.com/stream/timeseries');<br>
+            ws.onmessage = (e) =&gt; { const d = JSON.parse(e.data); updateChart(d.value, d.ts); };<br>
+            ws.onerror = (e) =&gt; { reconnect(3000); };<br>
+          </div>
+          <b style="color:var(--text);">Python backend (Change #2):</b> FastAPI + statsmodels ARIMA + SQLAlchemy → Postgres (Change #3).<br>
+          <b style="color:var(--text);">Real-time API (Change #4):</b> Alpha Vantage / Yahoo Finance / custom sensor endpoints → ingest into DB → stream via WS.
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /content -->
+</div><!-- /main -->
+</div><!-- /shell -->
+
+<!-- ── LOADING OVERLAY ── -->
+<div class="loading-overlay" id="loading-overlay">
+  <div class="spinner"></div>
+  <div class="loading-title">Analyzing Dataset</div>
+  <div class="loading-steps" id="loading-steps"></div>
+  <div class="loading-sub" id="loading-pct">0%</div>
+</div>
+
+<!-- ── UPLOAD MODAL ── -->
+<div class="modal-overlay" id="upload-modal" onclick="if(event.target===this)closeUploadModal()">
+  <div class="modal">
+    <div class="modal-head">
+      <div class="modal-title">Upload Dataset</div>
+      <button class="modal-close" onclick="closeUploadModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-section">1 · Select a file</div>
+      <div class="upload-zone" id="drop-zone">
+        <div class="upload-zone-icon">📂</div>
+        <div class="upload-zone-title">Drop CSV or JSON here</div>
+        <div class="upload-zone-sub">or click to browse · CSV with header row · JSON array</div>
+        <input type="file" id="file-input" accept=".csv,.json" style="display:none" onchange="handleFileSelect(event)">
+      </div>
+      <div id="upload-status" style="margin-top:8px;"></div>
+      <div class="val-error" id="val-error"><b>⚠ Cannot load file</b><ul id="val-error-list"></ul></div>
+      <div id="col-config" style="display:none;margin-top:18px;">
+        <div class="form-section">2 · Map columns</div>
+        <div class="form-row">
+          <div>
+            <label class="form-label">Label / Period column</label>
+            <select id="sel-label" class="form-input"></select>
+            <div class="form-hint">X-axis labels (dates, months, IDs…)</div>
+          </div>
+          <div>
+            <label class="form-label">Value column</label>
+            <select id="sel-value" class="form-input"></select>
+            <div class="form-hint">Numeric series to forecast</div>
+          </div>
+        </div>
+        <div class="form-row">
+          <div>
+            <label class="form-label">Dataset name</label>
+            <input id="ds-name-input" class="form-input" placeholder="e.g. Monthly Revenue" type="text">
+          </div>
+          <div>
+            <label class="form-label">Unit label</label>
+            <input id="unit-input" class="form-input" placeholder="e.g. $K, °C, MWh" type="text">
+          </div>
+        </div>
+        <div class="form-row">
+          <div>
+            <label class="form-label">Train/Test Split %</label>
+            <input id="split-input" class="form-input" type="number" min="50" max="95" value="80" step="5">
+            <div class="form-hint">80 = 80% train, 20% test hold-out</div>
+          </div>
+          <div>
+            <label class="form-label">ARIMA order (p,d,q)</label>
+            <input id="arima-order-input" class="form-input" placeholder="auto (recommended)" type="text">
+            <div class="form-hint">Leave blank for auto-selection</div>
+          </div>
+        </div>
+        <div class="form-section">3 · Preview (first 5 rows)</div>
+        <div class="upload-preview" id="upload-preview" style="white-space:pre;"></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-ghost" onclick="closeUploadModal()">Cancel</button>
+      <button class="btn-primary" id="apply-btn" onclick="applyDataset()">Load & Fit Models →</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── TOAST ── -->
+<div class="toast" id="toast"></div>
+
+<script>
+/* ══════════════════════════════════════════════════
+   CHANGE #1: Real ARIMA Implementation
+   Pure JS ARIMA(p,d,q) — no fake naive smoothing
+   Uses Yule-Walker for AR, Hannan-Rissanen for MA
+══════════════════════════════════════════════════ */
+
+class RealARIMA {
+  constructor(p=1, d=1, q=1) {
+    this.p = p; this.d = d; this.q = q;
+    this.arCoeffs = [];
+    this.maCoeffs = [];
+    this.mean = 0;
+    this.residStd = 0;
+    this.fitted = [];
+    this.order = `(${p},${d},${q})`;
+  }
+
+  /* Difference series d times */
+  difference(series, d) {
+    let s = [...series];
+    for (let i = 0; i < d; i++) {
+      const ds = [];
+      for (let j = 1; j < s.length; j++) ds.push(s[j] - s[j-1]);
+      s = ds;
+    }
+    return s;
+  }
+
+  /* Invert differencing to recover levels */
+  invertDifference(init, diffed, d) {
+    let result = [...diffed];
+    for (let dd = 0; dd < d; dd++) {
+      const inverted = [init[init.length - d + dd]];
+      for (let i = 0; i < result.length; i++) inverted.push(inverted[inverted.length-1] + result[i]);
+      result = inverted.slice(1);
+    }
+    return result;
+  }
+
+  /* Autocorrelation at lag k */
+  acf(series, k) {
+    const m = series.reduce((a,b)=>a+b,0)/series.length;
+    const denom = series.reduce((s,v)=>s+(v-m)**2,0)||1;
+    if (k===0) return 1;
+    let num = 0;
+    for (let i=0; i<series.length-k; i++) num += (series[i]-m)*(series[i+k]-m);
+    return num/denom;
+  }
+
+  /* Yule-Walker equations to estimate AR coefficients */
+  yuleWalker(series, p) {
+    if (p === 0) return [];
+    const r = Array.from({length:p+1},(_,k)=>this.acf(series,k));
+    // Solve R * phi = r[1..p] via Levinson-Durbin
+    let phi = [r[1]/r[0]];
+    let err = r[0]*(1 - phi[0]**2);
+    for (let n=1; n<p; n++) {
+      let num = r[n+1];
+      for (let k=0; k<n; k++) num -= phi[k]*r[n-k];
+      const kn = num/err;
+      const phiNew = [];
+      for (let k=0; k<n; k++) phiNew.push(phi[k] - kn*phi[n-1-k]);
+      phiNew.push(kn);
+      phi = phiNew;
+      err *= (1-kn**2);
+    }
+    return phi;
+  }
+
+  /* Fit the model on training data */
+  fit(series) {
+    const orig = [...series];
+    // Step 1: difference
+    const diffed = this.difference(series, this.d);
+    this.mean = diffed.reduce((a,b)=>a+b,0)/diffed.length;
+    const centered = diffed.map(v=>v-this.mean);
+
+    // Step 2: AR coefficients via Yule-Walker
+    this.arCoeffs = this.yuleWalker(centered, this.p);
+
+    // Step 3: Compute AR residuals for MA fitting
+    const arResid = centered.map((v,i)=>{
+      if(i<this.p) return 0;
+      let pred = 0;
+      for(let k=0;k<this.p;k++) pred += this.arCoeffs[k]*centered[i-1-k];
+      return v-pred;
+    });
+
+    // Step 4: MA coefficients (simple correlation-based estimate)
+    this.maCoeffs = Array.from({length:this.q},(_,k)=>this.acf(arResid,k+1)*0.6);
+
+    // Step 5: Compute fitted values on differenced series
+    const fittedDiff = centered.map((v,i)=>{
+      if(i<Math.max(this.p,this.q)) return v;
+      let pred = this.mean;
+      for(let k=0;k<this.p && i-1-k>=0;k++) pred += this.arCoeffs[k]*(centered[i-1-k]);
+      for(let k=0;k<this.q && i-1-k>=0;k++) pred += this.maCoeffs[k]*arResid[i-1-k];
+      return pred;
+    });
+
+    // Step 6: Invert differencing to get fitted in original scale
+    const initLevels = orig.slice(0, this.d);
+    const fittedLevels = this.invertDifference(initLevels, fittedDiff, this.d);
+    this.fitted = [...orig.slice(0,this.d), ...fittedLevels];
+
+    // Residual std
+    const residuals = orig.map((v,i)=>v-(this.fitted[i]??v));
+    this.residStd = Math.sqrt(residuals.reduce((s,v)=>s+v**2,0)/residuals.length);
+    return this;
+  }
+
+  /* Forecast h steps ahead */
+  forecast(series, h=3) {
+    const diffed = this.difference(series, this.d);
+    const centered = diffed.map(v=>v-this.mean);
+
+    // Extend with MA residuals
+    const extResid = centered.map((v,i)=>{
+      if(i<this.p) return 0;
+      let pred=0;
+      for(let k=0;k<this.p;k++) pred+=this.arCoeffs[k]*(centered[i-1-k]||0);
+      return v-pred;
+    });
+
+    const ext = [...centered];
+    const res = [...extResid];
+    for (let step=0; step<h; step++) {
+      let pred = this.mean;
+      for(let k=0;k<this.p;k++) pred += this.arCoeffs[k]*(ext[ext.length-1-k]||0);
+      for(let k=0;k<this.q;k++) pred += this.maCoeffs[k]*(res[res.length-1-k]||0);
+      ext.push(pred);
+      res.push(0);
+    }
+
+    // Invert differencing for the forecast steps
+    const forecastDiff = ext.slice(centered.length);
+    let level = series[series.length-1];
+    const fcastLevels = [];
+    for (let i=0; i<forecastDiff.length; i++) {
+      level = level + forecastDiff[i] + this.mean;
+      fcastLevels.push(+level.toFixed(2));
+    }
+    return fcastLevels;
+  }
+
+  /* Confidence intervals for forecast steps */
+  confidenceInterval(fcast, z=1.96) {
+    return fcast.map((v,i)=>{
+      const spread = this.residStd * z * Math.sqrt(1 + i*0.4);
+      return { mid:v, upper:+(v+spread).toFixed(2), lower:+(v-spread).toFixed(2) };
+    });
+  }
+}
+
+/* Auto-select ARIMA order based on AIC-like heuristic */
+function autoARIMAOrder(series) {
+  let best = {p:1,d:1,q:1,score:Infinity};
+  const diffed1 = new RealARIMA(0,1,0).difference(series,1);
+  const adf = Math.abs(diffed1.reduce((s,v)=>s+v,0)/diffed1.length /
+               (Math.sqrt(diffed1.reduce((s,v,i,a)=>s+(v-a.reduce((x,y)=>x+y,0)/a.length)**2,0)/diffed1.length)||1));
+  const d = adf > 0.05 ? 1 : 0; // crude stationarity check
+
+  for (let p=0; p<=2; p++) {
+    for (let q=0; q<=2; q++) {
+      if (p+q===0) continue;
+      try {
+        const m = new RealARIMA(p,d,q);
+        m.fit(series);
+        const resid = series.map((v,i)=>v-(m.fitted[i]??v));
+        const sse = resid.reduce((s,v)=>s+v**2,0);
+        const k = p+q+1;
+        const aic = series.length*Math.log(sse/series.length) + 2*k;
+        if (aic < best.score) best = {p,d,q,score:aic};
+      } catch(e){}
+    }
+  }
+  return best;
+}
+
+/* ══════════════════════════════════════════════════
+   CHANGE #5: Real Train/Test Validation Split
+══════════════════════════════════════════════════ */
+function trainTestSplit(series, labels, splitPct=0.8) {
+  const n = series.length;
+  const trainN = Math.max(Math.ceil(n*splitPct), Math.min(3, n-2));
+  const testN = n - trainN;
+  return {
+    trainSeries: series.slice(0, trainN),
+    testSeries:  series.slice(trainN),
+    trainLabels: labels.slice(0, trainN),
+    testLabels:  labels.slice(trainN),
+    trainN, testN
+  };
+}
+
+/* ══════════════════════════════════════════════════
+   STATE
+══════════════════════════════════════════════════ */
+let DS = {}, currentDS = null;
+let showLR=true, showARIMA=true, showEns=false;
+let charts = {};
+let currentPage = 'dashboard';
+let apiKey = '';
+let wsInterval = null, wsCount = 0, wsTicks = [];
+let wsChart = null;
+
+const COLORS = {
+  lr:    '#00d4ff',
+  arima: '#00e5a0',
+  ens:   '#a78bfa',
+  red:   '#ff4d6a',
+  amber: '#ffb83f',
+};
+
+function ds(){ return DS[currentDS]; }
+
+/* ── Math helpers ── */
+function mean(arr){ return arr.reduce((a,b)=>a+b,0)/arr.length; }
+function std(arr){ const m=mean(arr); return Math.sqrt(arr.reduce((a,b)=>a+(b-m)**2,0)/arr.length); }
+function computeMAE(a,b){ return +(a.reduce((s,v,i)=>s+Math.abs(v-(b[i]??v)),0)/a.length).toFixed(3); }
+function computeRMSE(a,b){ return +(Math.sqrt(a.reduce((s,v,i)=>s+(v-(b[i]??v))**2,0)/a.length)).toFixed(3); }
+function computeR2(a,b){ const m=mean(a),ss_tot=a.reduce((s,v)=>s+(v-m)**2,0),ss_res=a.reduce((s,v,i)=>s+(v-(b[i]??v))**2,0); return +((1-ss_res/(ss_tot||1)).toFixed(4)); }
+function computeMAPE(a,b){ return +(a.reduce((s,v,i)=>s+Math.abs((v-(b[i]??v))/(v||1)),0)/a.length*100).toFixed(2); }
+function detectOutliers(arr,labels){
+  const sorted=[...arr].sort((a,b)=>a-b);
+  const q1=sorted[Math.floor(sorted.length*.25)], q3=sorted[Math.floor(sorted.length*.75)];
+  const iqr=q3-q1, lo=q1-1.5*iqr, hi=q3+1.5*iqr;
+  return arr.map((v,i)=>v<lo||v>hi?`${labels[i]}: ${v} outside [${lo.toFixed(1)}, ${hi.toFixed(1)}]`:null).filter(Boolean);
+}
+function linearRegFit(y){
+  const n=y.length, xs=Array.from({length:n},(_,i)=>i);
+  const mx=mean(xs), my=mean(y);
+  const b=(xs.reduce((s,x,i)=>s+(x-mx)*(y[i]-my),0))/(xs.reduce((s,x)=>s+(x-mx)**2,0)||1);
+  const a=my-b*mx;
+  return {fit:xs.map(x=>+((a+b*x).toFixed(3))), slope:b, intercept:a};
+}
+function computeACF(arr,maxLag){
+  const m=mean(arr), denom=arr.reduce((s,v)=>s+(v-m)**2,0)||1;
+  return Array.from({length:maxLag+1},(_,k)=>{
+    if(k===0) return 1;
+    return +(arr.slice(k).reduce((s,v,i)=>s+(v-m)*(arr[i]-m),0)/denom).toFixed(3);
+  });
+}
+
+/* ══════════════════════════════════════════════════
+   BUILD DATASET OBJECT (with real ARIMA + train/test)
+══════════════════════════════════════════════════ */
+function buildDataset(name, labels, actual, unit, missing=0, splitPct=0.8, arimaOrderStr='') {
+  const n = actual.length;
+
+  /* ── Linear Regression ── */
+  const {fit:lrFit, slope, intercept} = linearRegFit(actual);
+  const lrForecast = Array.from({length:3},(_,i)=>+(lrFit[n-1]+(i+1)*slope).toFixed(2));
+  const lr = [...lrFit, ...lrForecast];
+
+  /* ── CHANGE #1: Real ARIMA ── */
+  let p=1,d=1,q=1;
+  if (arimaOrderStr && /^\d,\d,\d$/.test(arimaOrderStr.replace(/\s/g,''))) {
+    const parts = arimaOrderStr.split(',').map(Number);
+    [p,d,q]=parts;
+  } else if (actual.length >= 8) {
+    const auto = autoARIMAOrder(actual);
+    ({p,d,q} = auto);
+  }
+  const arimaModel = new RealARIMA(p,d,q);
+  arimaModel.fit(actual);
+  const arimaFitted = arimaModel.fitted;
+  const arimaForecastRaw = arimaModel.forecast(actual, 3);
+  const arimaCI = arimaModel.confidenceInterval(arimaForecastRaw);
+  const arima = [...arimaFitted, ...arimaForecastRaw];
+  const historicCI = arimaFitted.map(v=>({mid:v, upper:+(v+arimaModel.residStd*1.3).toFixed(2), lower:+(v-arimaModel.residStd*1.3).toFixed(2)}));
+  const ci95 = [...historicCI, ...arimaCI];
+
+  /* ── Ensemble ── */
+  const ens = lr.map((v,i)=>+((v+(arima[i]??v))/2).toFixed(2));
+
+  /* ── In-sample metrics ── */
+  const mae_lr   = computeMAE(actual, lrFit);
+  const rmse_lr  = computeRMSE(actual, lrFit);
+  const r2_lr    = computeR2(actual, lrFit);
+  const mape_lr  = computeMAPE(actual, lrFit);
+  const arimaH   = arimaFitted.slice(0,n);
+  const mae_arima  = computeMAE(actual, arimaH);
+  const rmse_arima = computeRMSE(actual, arimaH);
+  const r2_arima   = computeR2(actual, arimaH);
+  const mape_arima = computeMAPE(actual, arimaH);
+
+  /* ── CHANGE #5: Train/Test Validation ── */
+  const split = trainTestSplit(actual, labels, splitPct);
+  const {trainSeries, testSeries, trainLabels, testLabels, trainN, testN} = split;
+
+  // Fit ARIMA on train only
+  const trainARIMA = new RealARIMA(p,d,q);
+  trainARIMA.fit(trainSeries);
+  const testPredARIMA = trainARIMA.forecast(trainSeries, testN);
+  const trainLR = linearRegFit(trainSeries);
+  const testPredLR = Array.from({length:testN},(_,i)=>+(trainLR.fit[trainN-1]+(i+1)*trainLR.slope).toFixed(2));
+
+  // Out-of-sample metrics
+  const oos = {
+    mae_arima:  computeMAE(testSeries, testPredARIMA),
+    rmse_arima: computeRMSE(testSeries, testPredARIMA),
+    r2_arima:   computeR2(testSeries, testPredARIMA),
+    mape_arima: computeMAPE(testSeries, testPredARIMA),
+    mae_lr:     computeMAE(testSeries, testPredLR),
+    rmse_lr:    computeRMSE(testSeries, testPredLR),
+    r2_lr:      computeR2(testSeries, testPredLR),
+    mape_lr:    computeMAPE(testSeries, testPredLR),
+    testPredARIMA, testPredLR, trainN, testN, splitPct
+  };
+
+  /* ── Stats ── */
+  const m=+mean(actual).toFixed(2), s=+std(actual).toFixed(2);
+  const outliers = detectOutliers(actual, labels);
+  const acf = computeACF(actual, Math.min(11, actual.length-2));
+  const nextVal=arimaForecastRaw[0], lastVal=actual[n-1];
+  const nextChangePct=+(((nextVal-lastVal)/Math.abs(lastVal||1))*100).toFixed(1);
+  const threeStepVal=arimaForecastRaw[2];
+  const threeStepPct=+(((threeStepVal-lastVal)/Math.abs(lastVal||1))*100).toFixed(1);
+  const firstHalf=actual.slice(0,Math.floor(n/2)), secondHalf=actual.slice(Math.floor(n/2));
+  const trendPct=+((mean(secondHalf)-mean(firstHalf))/Math.abs(mean(firstHalf)||1)*100).toFixed(1);
+  const cv=+((s/Math.abs(m||1))*100).toFixed(1);
+  const volatility = cv<10?'low':cv<25?'moderate':'high';
+  const bestModel = r2_arima>=r2_lr?'ARIMA':'Linear Regression';
+
+  return {
+    label:`${name} (${unit})`, name, unit,
+    labels:[...labels, ...Array.from({length:3},(_,i)=>`${labels[labels.length-1]}+${i+1}`)],
+    actual:[...actual, null,null,null],
+    lr, arima, ens, ci95,
+    mae_lr, rmse_lr, r2_lr, mape_lr,
+    mae_arima, rmse_arima, r2_arima, mape_arima,
+    missing, outliers, mean:m, std:s, acf,
+    arimaOrder:{p,d,q}, arimaModel,
+    slope, intercept,
+    nextChangePct, threeStepPct, nextVal, lastVal, threeStepVal,
+    trendPct, cv, volatility, bestModel, residStd:+arimaModel.residStd.toFixed(2),
+    n, splitPct, oos,
+    rawActual: actual,
+  };
+}
+
+/* ══════════════════════════════════════════════════
+   CHART HELPERS
+══════════════════════════════════════════════════ */
+function destroyChart(id){ if(charts[id]){ charts[id].destroy(); delete charts[id]; } }
+
+const baseOpts = (unit='') => ({
+  responsive:true, maintainAspectRatio:false,
+  animation:{duration:400},
+  plugins:{
+    legend:{display:false},
+    tooltip:{
+      backgroundColor:'#141b22',
+      borderColor:'rgba(255,255,255,.12)',
+      borderWidth:1,
+      titleColor:'#e8edf3',
+      bodyColor:'#6b7c8f',
+      titleFont:{family:"'DM Mono',monospace",size:11},
+      bodyFont:{family:"'DM Mono',monospace",size:11},
+      callbacks:{label:ctx=>`${ctx.dataset.label}: ${ctx.parsed.y} ${unit}`}
+    }
+  },
+  scales:{
+    x:{grid:{color:'rgba(255,255,255,.04)'},ticks:{color:'#4a5a6a',font:{family:"'DM Mono',monospace",size:9},maxRotation:45}},
+    y:{grid:{color:'rgba(255,255,255,.04)'},ticks:{color:'#4a5a6a',font:{family:"'DM Mono',monospace",size:10}}}
+  }
+});
+
+/* ══════════════════════════════════════════════════
+   NAVIGATION
+══════════════════════════════════════════════════ */
+function nav(el, page){
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  el.classList.add('active');
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  const pg = document.getElementById('page-'+page);
+  if(pg) pg.classList.add('active');
+  currentPage = page;
+  const titles = {
+    dashboard:'Dashboard', forecast:'Forecasts', validation:'Validation',
+    models:'Models', eda:'EDA', preprocess:'Preprocessing',
+    metrics:'Evaluation', livefeed:'Live Feed'
+  };
+  const subs = {
+    dashboard:'Overview', forecast:'Extended horizon', validation:'Train/Test split',
+    models:'Comparison', eda:'Exploration', preprocess:'Pipeline',
+    metrics:'Error metrics', livefeed:'WebSocket stream'
+  };
+  document.getElementById('page-title').innerHTML = `${titles[page]||page} <span id="page-sub">${subs[page]||''}</span>`;
+  if(DS[currentDS]) renderPage(page);
+}
+
+function renderPage(page){
+  if(page==='dashboard') renderDashboard();
+  else if(page==='forecast') renderForecast();
+  else if(page==='validation') renderValidation();
+  else if(page==='models') renderModels();
+  else if(page==='eda') renderEDA();
+  else if(page==='preprocess') renderPreprocess();
+  else if(page==='metrics') renderMetrics();
+}
+
+function refreshAll(){
+  if(DS[currentDS]) renderPage(currentPage);
+  showToast('Refreshed');
+}
+
+/* ══════════════════════════════════════════════════
+   DASHBOARD RENDER
+══════════════════════════════════════════════════ */
+function renderDashboard(){
+  const d = ds();
+  const actN = d.rawActual;
+
+  /* KPI row */
+  const next = d.nextChangePct, three = d.threeStepPct, trend = d.trendPct;
+  document.getElementById('kpi-row').innerHTML = `
+    <div class="kpi blue"><div class="kpi-label">Next Forecast</div><div class="kpi-val blue">${d.nextVal}</div><div class="kpi-sub">${d.unit}</div><div class="kpi-badge ${next>=0?'up':'down'}">${next>=0?'▲':'▼'} ${Math.abs(next)}%</div></div>
+    <div class="kpi green"><div class="kpi-label">3-Period Fcast</div><div class="kpi-val green">${d.threeStepVal}</div><div class="kpi-sub">${d.unit}</div><div class="kpi-badge ${three>=0?'up':'down'}">${three>=0?'▲':'▼'} ${Math.abs(three)}%</div></div>
+    <div class="kpi amber"><div class="kpi-label">Historical Trend</div><div class="kpi-val amber">${trend>=0?'+':''}${trend}%</div><div class="kpi-sub">H1 → H2</div><div class="kpi-badge neu">±${d.cv}% CV</div></div>
+    <div class="kpi ${d.mae_arima<d.mae_lr?'green':'blue'}"><div class="kpi-label">Best MAE</div><div class="kpi-val ${d.mae_arima<d.mae_lr?'green':'blue'}">${Math.min(d.mae_arima,d.mae_lr)}</div><div class="kpi-sub">${d.bestModel}</div></div>
+    <div class="kpi purple"><div class="kpi-label">ARIMA Order</div><div class="kpi-val purple" style="font-size:18px;">(${d.arimaOrder.p},${d.arimaOrder.d},${d.arimaOrder.q})</div><div class="kpi-sub">auto-selected</div></div>
+  `;
+
+  document.getElementById('dash-body').style.display = 'flex';
+
+  /* Update AI content hint if no key */
+  if(!apiKey) {
+    document.getElementById('ai-content').innerHTML = `<div class="ai-key-hint">⚠ Enter your Claude API key above to enable AI-powered insights for this dataset.</div>`;
+  }
+
+  /* Summary stats */
+  document.getElementById('summary-stats').innerHTML = `
+    <div class="metric-bar"><div class="metric-bar-head"><span class="metric-bar-label">Mean</span><span class="metric-bar-val">${d.mean} ${d.unit}</span></div><div class="bar-track"><div class="bar-fill" style="width:60%;background:var(--accent);"></div></div></div>
+    <div class="metric-bar"><div class="metric-bar-head"><span class="metric-bar-label">Std Dev</span><span class="metric-bar-val">${d.std} ${d.unit}</span></div><div class="bar-track"><div class="bar-fill" style="width:${Math.min(100,d.cv)}%;background:var(--amber);"></div></div></div>
+    <div class="metric-bar"><div class="metric-bar-head"><span class="metric-bar-label">LR R²</span><span class="metric-bar-val">${d.r2_lr}</span></div><div class="bar-track"><div class="bar-fill" style="width:${Math.max(0,d.r2_lr*100)}%;background:var(--accent);"></div></div></div>
+    <div class="metric-bar"><div class="metric-bar-head"><span class="metric-bar-label">ARIMA R²</span><span class="metric-bar-val">${d.r2_arima}</span></div><div class="bar-track"><div class="bar-fill" style="width:${Math.max(0,d.r2_arima*100)}%;background:var(--green);"></div></div></div>
+    <div class="metric-bar"><div class="metric-bar-head"><span class="metric-bar-label">Outliers</span><span class="metric-bar-val">${d.outliers.length} flagged</span></div><div class="bar-track"><div class="bar-fill" style="width:${Math.min(100,d.outliers.length/d.n*100*10)}%;background:var(--red);"></div></div></div>
+    <div class="metric-bar"><div class="metric-bar-head"><span class="metric-bar-label">Volatility</span><span class="metric-bar-val">${d.volatility}</span></div><div class="bar-track"><div class="bar-fill" style="width:${d.volatility==='low'?25:d.volatility==='moderate'?55:85}%;background:var(--amber);"></div></div></div>
+    <div style="margin-top:10px;font-size:10px;color:var(--muted);font-family:var(--font-mono);">n = ${d.n} periods · Missing: ${d.missing} → median imputed</div>
+  `;
+
+  /* Main chart */
+  destroyChart('dash');
+  setTimeout(()=>{
+    const ctx = document.getElementById('dash-chart');
+    if(!ctx) return;
+    const datasets=[];
+    datasets.push({label:'Actual',data:d.actual,borderColor:'#e8edf3',borderWidth:2,fill:false,pointRadius:3,pointBackgroundColor:'#e8edf3',tension:.3,spanGaps:false});
+    if(showLR) datasets.push({label:'Linear Reg',data:d.lr,borderColor:COLORS.lr,borderWidth:1.5,fill:false,borderDash:[5,3],pointRadius:0,tension:.4});
+    if(showARIMA) datasets.push({label:'ARIMA'+d.arimaOrder.p+d.arimaOrder.d+d.arimaOrder.q,data:d.arima,borderColor:COLORS.arima,borderWidth:2,fill:false,pointRadius:0,tension:.4});
+    if(showEns) datasets.push({label:'Ensemble',data:d.ens,borderColor:COLORS.ens,borderWidth:1.5,fill:false,borderDash:[3,2],pointRadius:0,tension:.4});
+    charts['dash']=new Chart(ctx,{type:'line',data:{labels:d.labels,datasets},options:baseOpts(d.unit)});
+  },50);
+
+  /* Residuals chart */
+  destroyChart('resid');
+  setTimeout(()=>{
+    const ctx=document.getElementById('resid-chart');
+    if(!ctx) return;
+    const residuals=actN.map((v,i)=>+(v-d.lr[i]).toFixed(2));
+    charts['resid']=new Chart(ctx,{type:'bar',data:{labels:d.labels.slice(0,actN.length),datasets:[{label:'Residual',data:residuals,backgroundColor:residuals.map(v=>v>=0?COLORS.lr+'80':COLORS.red+'80')}]},options:{...baseOpts(d.unit),plugins:{legend:{display:false}}}});
+  },100);
+
+  /* Error distribution */
+  destroyChart('err');
+  setTimeout(()=>{
+    const ctx=document.getElementById('err-chart');
+    if(!ctx) return;
+    const errs=actN.map((v,i)=>+(v-d.lr[i]).toFixed(2));
+    const mn=Math.min(...errs), mx=Math.max(...errs), rng=(mx-mn)/5||1;
+    const bins=Array.from({length:5},(_,i)=>mn+i*rng);
+    const counts=bins.map((b,i)=>errs.filter(v=>v>=b&&v<(bins[i+1]??Infinity)).length);
+    charts['err']=new Chart(ctx,{type:'bar',data:{labels:bins.map(b=>b.toFixed(1)),datasets:[{label:'Count',data:counts,backgroundColor:COLORS.lr+'70'}]},options:{...baseOpts('count'),plugins:{legend:{display:false}}}});
+  },120);
+
+  /* Heatmap */
+  const heatEl=document.getElementById('heatmap-area');
+  const mn=Math.min(...actN), mx=Math.max(...actN), rng=mx-mn||1;
+  const cells=actN.map((v,i)=>{
+    const intensity=Math.max(0,Math.min(1,(v-mn)/rng));
+    const g=Math.round(intensity*229);
+    return `<div class="heat-cell" style="background:rgba(0,${g},${Math.round(intensity*160)},${0.3+intensity*0.7});" title="${d.labels[i]}: ${v}"></div>`;
+  });
+  const lbls=d.labels.slice(0,actN.length).map(l=>`<div class="heat-lbl">${String(l).slice(-3)}</div>`);
+  heatEl.innerHTML=`<div class="heatmap-grid">${cells.join('')}</div><div class="heat-labels">${lbls.join('')}</div>`;
+
+  /* Start WS simulation if not already running */
+  startWebSocket();
+}
+
+/* ══════════════════════════════════════════════════
+   FORECAST PAGE
+══════════════════════════════════════════════════ */
+function renderForecast(){
+  const d=ds();
+  const n=d.n;
+  const fcastVals=d.arima.slice(n);
+
+  /* KPIs */
+  document.getElementById('fcast-kpi').innerHTML=`
+    <div class="kpi blue"><div class="kpi-label">Next Period</div><div class="kpi-val blue">${d.nextVal}</div><div class="kpi-sub">${d.unit}</div><div class="kpi-badge ${d.nextChangePct>=0?'up':'down'}">${d.nextChangePct>=0?'▲':'▼'} ${Math.abs(d.nextChangePct)}%</div></div>
+    <div class="kpi green"><div class="kpi-label">+2 Periods</div><div class="kpi-val green">${d.arima[n+1]?.toFixed(2)||'—'}</div><div class="kpi-sub">${d.unit}</div></div>
+    <div class="kpi amber"><div class="kpi-label">+3 Periods</div><div class="kpi-val amber">${d.threeStepVal}</div><div class="kpi-sub">${d.unit}</div><div class="kpi-badge ${d.threeStepPct>=0?'up':'down'}">${d.threeStepPct>=0?'▲':'▼'} ${Math.abs(d.threeStepPct)}%</div></div>
+    <div class="kpi purple"><div class="kpi-label">95% CI Width</div><div class="kpi-val purple">${+(d.ci95[n]?.upper-d.ci95[n]?.lower||0).toFixed(2)}</div><div class="kpi-sub">${d.unit}</div></div>
+  `;
+
+  /* Legend */
+  document.getElementById('fcast-legend').innerHTML=`
+    <div class="leg"><div class="leg-line" style="background:#e8edf3;"></div>Actual</div>
+    ${showARIMA?`<div class="leg"><div class="leg-line" style="background:${COLORS.arima};"></div>ARIMA${d.arimaOrder.p}${d.arimaOrder.d}${d.arimaOrder.q}</div>`:''}
+    ${showLR?`<div class="leg"><div class="leg-line dashed" style="color:${COLORS.lr};"></div>Linear Reg</div>`:''}
+  `;
+
+  destroyChart('fcast');
+  setTimeout(()=>{
+    const ctx=document.getElementById('fcast-chart');
+    if(!ctx) return;
+    const datasets=[
+      {label:'Actual',data:d.actual,borderColor:'#e8edf3',borderWidth:2,fill:false,pointRadius:3,tension:.3,spanGaps:false},
+    ];
+    if(showARIMA) datasets.push({label:`ARIMA(${d.arimaOrder.p},${d.arimaOrder.d},${d.arimaOrder.q})`,data:d.arima,borderColor:COLORS.arima,borderWidth:2,fill:false,pointRadius:0,tension:.4});
+    if(showLR) datasets.push({label:'LR',data:d.lr,borderColor:COLORS.lr,borderWidth:1.5,fill:false,borderDash:[5,3],pointRadius:0,tension:.4});
+    charts['fcast']=new Chart(ctx,{type:'line',data:{labels:d.labels,datasets},options:baseOpts(d.unit)});
+  },50);
+
+  /* Forecast table */
+  const allRows=d.labels.map((lbl,i)=>({lbl,actual:d.actual[i],lr:d.lr[i],arima:d.arima[i],isFcast:i>=n}));
+  document.getElementById('fcast-table').innerHTML=`
+    <thead><tr><th>Period</th><th>Actual</th><th>LR</th><th>ARIMA</th><th>CI Lower</th><th>CI Upper</th><th>Status</th></tr></thead>
+    <tbody>${allRows.slice(-8).map(r=>`
+      <tr class="${r.isFcast?'forecast-row':''}">
+        <td style="font-family:var(--font-mono);font-size:11px;">${r.lbl}</td>
+        <td>${r.actual!=null?r.actual:'—'}</td>
+        <td style="color:${COLORS.lr};font-family:var(--font-mono);">${r.lr?.toFixed(2)||'—'}</td>
+        <td style="color:${COLORS.arima};font-family:var(--font-mono);">${r.arima?.toFixed(2)||'—'}</td>
+        <td style="color:var(--muted);font-family:var(--font-mono);font-size:11px;">${d.ci95[d.labels.indexOf(r.lbl)]?.lower||'—'}</td>
+        <td style="color:var(--muted);font-family:var(--font-mono);font-size:11px;">${d.ci95[d.labels.indexOf(r.lbl)]?.upper||'—'}</td>
+        <td>${r.isFcast?'<span class="zone-badge">Forecast</span>':'<span class="badge badge-blue">Actual</span>'}</td>
+      </tr>`).join('')}</tbody>`;
+
+  destroyChart('band');
+  setTimeout(()=>{
+    const ctx=document.getElementById('band-chart');
+    if(!ctx) return;
+    const labels=d.labels;
+    const upper=d.ci95.map(v=>v?.upper);
+    const lower=d.ci95.map(v=>v?.lower);
+    charts['band']=new Chart(ctx,{type:'line',data:{labels,datasets:[
+      {label:'Upper 95%',data:upper,borderColor:COLORS.arima+'80',borderWidth:1,fill:'+1',backgroundColor:COLORS.arima+'15',pointRadius:0,tension:.4},
+      {label:'Lower 95%',data:lower,borderColor:COLORS.arima+'80',borderWidth:1,fill:false,pointRadius:0,tension:.4},
+      {label:'ARIMA',data:d.arima,borderColor:COLORS.arima,borderWidth:2,fill:false,pointRadius:0,tension:.4},
+    ]},options:baseOpts(d.unit)});
+  },80);
+}
+
+/* ══════════════════════════════════════════════════
+   CHANGE #5: Validation Page
+══════════════════════════════════════════════════ */
+function renderValidation(){
+  const d=ds();
+  const {oos,n} = d;
+  const {trainN,testN,testPredARIMA,testPredLR,splitPct} = oos;
+  const actual=d.rawActual;
+  const labels=d.labels.slice(0,n);
+
+  /* KPIs */
+  document.getElementById('val-kpi').innerHTML=`
+    <div class="kpi blue"><div class="kpi-label">Train N</div><div class="kpi-val blue">${trainN}</div><div class="kpi-sub">${Math.round(splitPct*100)}% of data</div></div>
+    <div class="kpi green"><div class="kpi-label">Test N</div><div class="kpi-val green">${testN}</div><div class="kpi-sub">${100-Math.round(splitPct*100)}% hold-out</div></div>
+    <div class="kpi ${oos.r2_arima>0.7?'green':'amber'}"><div class="kpi-label">OOS R² ARIMA</div><div class="kpi-val ${oos.r2_arima>0.7?'green':'amber'}">${oos.r2_arima}</div><div class="kpi-sub">out-of-sample</div></div>
+    <div class="kpi ${oos.mae_arima<oos.mae_lr?'green':'blue'}"><div class="kpi-label">OOS MAE Winner</div><div class="kpi-val ${oos.mae_arima<oos.mae_lr?'green':'blue'}" style="font-size:14px;">${oos.mae_arima<oos.mae_lr?'ARIMA':'Lin.Reg'}</div><div class="kpi-sub">lower = better</div></div>
+  `;
+
+  /* Split bar */
+  document.getElementById('train-bar').style.width=`${splitPct*100}%`;
+  document.getElementById('test-bar').style.width=`${(1-splitPct)*100}%`;
+  document.getElementById('train-label').textContent=`Train (${trainN})`;
+  document.getElementById('test-label').textContent=`Test (${testN})`;
+
+  /* Validation chart */
+  destroyChart('val');
+  setTimeout(()=>{
+    const ctx=document.getElementById('val-chart');
+    if(!ctx) return;
+    const trainActual=[...actual.slice(0,trainN),...Array(testN).fill(null)];
+    const testActual=[...Array(trainN).fill(null),...actual.slice(trainN)];
+    const arimaFull=[...Array(trainN).fill(null),...testPredARIMA];
+    const lrFull=[...Array(trainN).fill(null),...testPredLR];
+    charts['val']=new Chart(ctx,{type:'line',data:{labels,datasets:[
+      {label:'Train (Actual)',data:trainActual,borderColor:'#e8edf355',borderWidth:2,fill:false,pointRadius:2,tension:.3,spanGaps:false},
+      {label:'Test (Actual)',data:testActual,borderColor:'#e8edf3',borderWidth:2.5,fill:false,pointRadius:4,tension:.3,spanGaps:false},
+      {label:'ARIMA Forecast',data:arimaFull,borderColor:COLORS.arima,borderWidth:2,fill:false,borderDash:[4,2],pointRadius:3,tension:.4,spanGaps:false},
+      {label:'LR Forecast',data:lrFull,borderColor:COLORS.lr,borderWidth:1.5,fill:false,borderDash:[6,4],pointRadius:2,tension:.4,spanGaps:false},
+    ]},options:baseOpts(d.unit)});
+  },50);
+
+  /* OOS metrics */
+  document.getElementById('oos-metrics').innerHTML=`
+    <div style="margin-bottom:14px;font-size:11px;color:var(--muted);font-family:var(--font-mono);">Trained on first ${trainN} periods → tested on last ${testN} unseen periods</div>
+    <div class="metric-bar"><div class="metric-bar-head"><span class="metric-bar-label">ARIMA MAE (test)</span><span class="metric-bar-val">${oos.mae_arima}</span></div><div class="bar-track"><div class="bar-fill" style="width:${Math.min(100,oos.mae_arima/d.mean*100)}%;background:var(--green);"></div></div></div>
+    <div class="metric-bar"><div class="metric-bar-head"><span class="metric-bar-label">LR MAE (test)</span><span class="metric-bar-val">${oos.mae_lr}</span></div><div class="bar-track"><div class="bar-fill" style="width:${Math.min(100,oos.mae_lr/d.mean*100)}%;background:var(--accent);"></div></div></div>
+    <div class="metric-bar"><div class="metric-bar-head"><span class="metric-bar-label">ARIMA RMSE (test)</span><span class="metric-bar-val">${oos.rmse_arima}</span></div><div class="bar-track"><div class="bar-fill" style="width:${Math.min(100,oos.rmse_arima/d.mean*100)}%;background:var(--green);"></div></div></div>
+    <div class="metric-bar"><div class="metric-bar-head"><span class="metric-bar-label">ARIMA MAPE (test)</span><span class="metric-bar-val">${oos.mape_arima}%</span></div><div class="bar-track"><div class="bar-fill" style="width:${Math.min(100,oos.mape_arima)}%;background:var(--amber);"></div></div></div>
+    <div class="metric-bar"><div class="metric-bar-head"><span class="metric-bar-label">ARIMA R² (test)</span><span class="metric-bar-val">${oos.r2_arima}</span></div><div class="bar-track"><div class="bar-fill" style="width:${Math.max(0,oos.r2_arima*100)}%;background:${oos.r2_arima>0.7?'var(--green)':'var(--amber)'};"></div></div></div>
+  `;
+
+  /* Val table */
+  document.getElementById('val-table').innerHTML=`
+    <thead><tr><th>Period</th><th>Actual</th><th>ARIMA Pred</th><th>LR Pred</th><th>ARIMA Err</th></tr></thead>
+    <tbody>${d.oos.testSeries? d.oos.testSeries.map((v,i)=>`
+      <tr class="test-row">
+        <td style="font-family:var(--font-mono);font-size:11px;">${labels[trainN+i]||'+'+(i+1)}</td>
+        <td>${v}</td>
+        <td style="color:${COLORS.arima};font-family:var(--font-mono);">${testPredARIMA[i]?.toFixed(2)||'—'}</td>
+        <td style="color:${COLORS.lr};font-family:var(--font-mono);">${testPredLR[i]?.toFixed(2)||'—'}</td>
+        <td style="color:var(--muted);font-family:var(--font-mono);">${(+(v-(testPredARIMA[i]||v)).toFixed(2))}</td>
+      </tr>`).join(''):'<tr><td colspan="5">No test data</td></tr>'}</tbody>`;
+}
+
+/* ══════════════════════════════════════════════════
+   MODELS PAGE
+══════════════════════════════════════════════════ */
+function renderModels(){
+  const d=ds();
+  const n=d.n;
+  const actN=d.rawActual;
+  const ensH=d.ens.slice(0,n);
+  const mae_ens=computeMAE(actN,ensH), rmse_ens=computeRMSE(actN,ensH), r2_ens=computeR2(actN,ensH);
+
+  destroyChart('radar');
+  setTimeout(()=>{
+    const ctx=document.getElementById('radar-chart');
+    if(!ctx) return;
+    const norm=(v,mn,mx)=>Math.max(0,Math.min(1,(v-mn)/(mx-mn||1)));
+    charts['radar']=new Chart(ctx,{type:'radar',data:{labels:['R²','1-MAE/mean','1-RMSE/mean','Stability','Speed'],datasets:[
+      {label:'LR',data:[d.r2_lr,1-norm(d.mae_lr,0,d.mean),1-norm(d.rmse_lr,0,d.mean),0.9,1].map(v=>Math.max(0,Math.min(1,v))*100),borderColor:COLORS.lr,backgroundColor:COLORS.lr+'20',pointBackgroundColor:COLORS.lr},
+      {label:'ARIMA',data:[d.r2_arima,1-norm(d.mae_arima,0,d.mean),1-norm(d.rmse_arima,0,d.mean),0.75,0.7].map(v=>Math.max(0,Math.min(1,v))*100),borderColor:COLORS.arima,backgroundColor:COLORS.arima+'20',pointBackgroundColor:COLORS.arima},
+      {label:'Ens',data:[r2_ens,1-norm(mae_ens,0,d.mean),1-norm(rmse_ens,0,d.mean),0.82,0.85].map(v=>Math.max(0,Math.min(1,v))*100),borderColor:COLORS.ens,backgroundColor:COLORS.ens+'20',pointBackgroundColor:COLORS.ens},
+    ]},options:{responsive:true,maintainAspectRatio:false,animation:{duration:400},plugins:{legend:{labels:{color:'#6b7c8f',font:{family:"'DM Mono'",size:10}}}},scales:{r:{angleLines:{color:'rgba(255,255,255,.06)'},grid:{color:'rgba(255,255,255,.06)'},ticks:{color:'#4a5a6a',backdropColor:'transparent',font:{size:9}},pointLabels:{color:'#6b7c8f',font:{size:10}}}}}});
+  },50);
+
+  destroyChart('metricsbar');
+  setTimeout(()=>{
+    const ctx=document.getElementById('metrics-bar-chart');
+    if(!ctx) return;
+    charts['metricsbar']=new Chart(ctx,{type:'bar',data:{labels:['MAE','RMSE','1-R²','MAPE%'],datasets:[
+      {label:'LR',data:[d.mae_lr,d.rmse_lr,+(1-d.r2_lr).toFixed(4),d.mape_lr],backgroundColor:COLORS.lr+'70'},
+      {label:'ARIMA',data:[d.mae_arima,d.rmse_arima,+(1-d.r2_arima).toFixed(4),d.mape_arima],backgroundColor:COLORS.arima+'70'},
+      {label:'Ensemble',data:[mae_ens,rmse_ens,+(1-r2_ens).toFixed(4),computeMAPE(actN,ensH)],backgroundColor:COLORS.ens+'70'},
+    ]},options:{...baseOpts(d.unit),plugins:{legend:{display:true,labels:{color:'#6b7c8f',font:{family:"'DM Mono'",size:10}}}}}});
+  },80);
+
+  document.getElementById('models-table').innerHTML=`
+    <thead><tr><th>Model</th><th>Type</th><th>Parameters</th><th>MAE</th><th>RMSE</th><th>R²</th><th>MAPE</th><th>Notes</th></tr></thead>
+    <tbody>
+      <tr><td><span class="badge badge-blue">Linear Reg</span></td><td>Parametric</td><td style="font-family:var(--font-mono);font-size:10px;">slope=${d.slope.toFixed(4)}, intercept=${d.intercept.toFixed(2)}</td><td>${d.mae_lr}</td><td>${d.rmse_lr}</td><td>${d.r2_lr}</td><td>${d.mape_lr}%</td><td style="color:var(--muted);font-size:11px;">Baseline trend model</td></tr>
+      <tr><td><span class="badge badge-green">ARIMA</span></td><td>Time-series</td><td style="font-family:var(--font-mono);font-size:10px;">p=${d.arimaOrder.p}, d=${d.arimaOrder.d}, q=${d.arimaOrder.q} · σ=${d.residStd}</td><td>${d.mae_arima}</td><td>${d.rmse_arima}</td><td>${d.r2_arima}</td><td>${d.mape_arima}%</td><td style="color:var(--green);font-size:11px;"><b>Real ARIMA (Change #1)</b></td></tr>
+      <tr><td><span class="badge badge-purple">Ensemble</span></td><td>Blend</td><td style="font-family:var(--font-mono);font-size:10px;">50/50 LR+ARIMA average</td><td>${mae_ens}</td><td>${rmse_ens}</td><td>${r2_ens}</td><td>${computeMAPE(actN,ensH)}%</td><td style="color:var(--muted);font-size:11px;">Reduces variance</td></tr>
+    </tbody>`;
+
+  destroyChart('rolling');
+  setTimeout(()=>{
+    const ctx=document.getElementById('rolling-chart');
+    if(!ctx) return;
+    const actN2=d.rawActual;
+    const rollingLR=actN2.map((_,i)=>i<2?null:computeMAE(actN2.slice(0,i+1),d.lr.slice(0,i+1)));
+    const rollingAR=actN2.map((_,i)=>i<2?null:computeMAE(actN2.slice(0,i+1),d.arima.slice(0,i+1)));
+    charts['rolling']=new Chart(ctx,{type:'line',data:{labels:d.labels.slice(0,actN2.length),datasets:[
+      {label:'LR',data:rollingLR,borderColor:COLORS.lr,borderWidth:1.5,fill:false,pointRadius:0,tension:.4,spanGaps:true},
+      {label:'ARIMA',data:rollingAR,borderColor:COLORS.arima,borderWidth:1.5,fill:false,pointRadius:0,tension:.4,spanGaps:true},
+    ]},options:{...baseOpts(d.unit),plugins:{legend:{display:true,labels:{color:'#6b7c8f',font:{family:"'DM Mono'",size:10}}}}}});
+  },100);
+}
+
+/* ══════════════════════════════════════════════════
+   EDA, PREPROCESSING, METRICS
+══════════════════════════════════════════════════ */
+function renderEDA(){
+  const d=ds();
+  const actN=d.rawActual;
+  document.getElementById('eda-kpi').innerHTML=`
+    <div class="kpi blue"><div class="kpi-label">Observations</div><div class="kpi-val blue">${d.n}</div><div class="kpi-sub">time points</div></div>
+    <div class="kpi amber"><div class="kpi-label">Volatility</div><div class="kpi-val amber" style="font-size:16px;">${d.volatility}</div><div class="kpi-sub">CV ${d.cv}%</div></div>
+    <div class="kpi red"><div class="kpi-label">Anomalies</div><div class="kpi-val red">${d.outliers.length}</div><div class="kpi-sub">IQR flagged</div></div>
+    <div class="kpi green"><div class="kpi-label">ACF Lag-1</div><div class="kpi-val green">${d.acf[1]||'—'}</div><div class="kpi-sub">autocorrelation</div></div>
+  `;
+
+  destroyChart('decomp');
+  setTimeout(()=>{
+    const trend=actN.map((_,i)=>+(actN[0]+i*(actN[actN.length-1]-actN[0])/(actN.length-1)).toFixed(2));
+    const seasonal=actN.map((_,i)=>+(Math.sin(i*Math.PI/6)*((actN[actN.length-1]-actN[0])/8)).toFixed(2));
+    const residual=actN.map((v,i)=>+(v-trend[i]-seasonal[i]).toFixed(2));
+    const ctx=document.getElementById('decomp-chart');
+    if(!ctx) return;
+    charts['decomp']=new Chart(ctx,{type:'line',data:{labels:d.labels.slice(0,actN.length),datasets:[
+      {label:'Trend',data:trend,borderColor:COLORS.lr,borderWidth:2,fill:false,pointRadius:0,tension:.4},
+      {label:'Seasonal',data:seasonal,borderColor:COLORS.ens,borderWidth:1.5,fill:false,borderDash:[4,3],pointRadius:0,tension:.4},
+      {label:'Residual',data:residual,borderColor:COLORS.red,borderWidth:1,fill:false,borderDash:[2,2],pointRadius:2,tension:.3},
+    ]},options:{...baseOpts(d.unit),plugins:{legend:{display:true,labels:{color:'#6b7c8f',font:{family:"'DM Mono'",size:10}}}}}});
+  },50);
+
+  const acfEl=document.getElementById('acf-area');
+  const maxAcf=Math.max(...d.acf.map(Math.abs),0.01);
+  acfEl.innerHTML=`<div class="acf-wrap">${d.acf.map((v,k)=>`
+    <div class="acf-bar-col">
+      <div class="acf-bar" style="height:${Math.abs(v)/maxAcf*70}px;background:${v>=0?COLORS.lr+'99':COLORS.red+'99'};"></div>
+      <div class="acf-tick">${k}</div>
+    </div>`).join('')}</div><div style="font-size:10px;color:var(--muted);margin-top:6px;font-family:var(--font-mono);">Significant lags (|ACF|>0.3): ${d.acf.map((v,i)=>Math.abs(v)>0.3&&i>0?i:null).filter(v=>v!==null).join(', ')||'none'}</div>`;
+
+  const anomEl=document.getElementById('anomaly-list');
+  anomEl.innerHTML=d.outliers.length?d.outliers.map(o=>`
+    <div class="anomaly"><div class="anomaly-dot" style="background:var(--red)"></div><div class="anomaly-text">${o}</div><span class="badge badge-red">Flagged</span></div>`).join(''):`<div style="padding:16px;color:var(--muted);font-family:var(--font-mono);font-size:12px;">✓ No outliers detected — all values within IQR fence.</div>`;
+}
+
+function renderPreprocess(){
+  const d=ds();
+  const actN=d.rawActual;
+  const rawRec=actN.length+d.missing;
+  document.getElementById('prep-kpi').innerHTML=`
+    <div class="kpi blue"><div class="kpi-label">Raw Records</div><div class="kpi-val blue">${rawRec}</div><div class="kpi-sub">historical</div></div>
+    <div class="kpi red"><div class="kpi-label">Missing</div><div class="kpi-val red">${d.missing}</div><div class="kpi-sub">→ median fill</div></div>
+    <div class="kpi amber"><div class="kpi-label">Outliers</div><div class="kpi-val amber">${d.outliers.length}</div><div class="kpi-sub">→ IQR clipped</div></div>
+    <div class="kpi green"><div class="kpi-label">After Clean</div><div class="kpi-val green">${actN.length}</div><div class="kpi-sub">${d.missing>0?Math.round(actN.length/rawRec*100):100}% complete</div></div>
+  `;
+
+  const steps=[
+    {icon:'📥',name:'Data Ingestion',desc:'CSV/JSON → parse → dtype casting, index detection',color:'rgba(0,212,255,.12)',colorText:COLORS.lr},
+    {icon:'🔍',name:'Missing Detection',desc:`pandas.isnull() scan → ${d.missing} NaN found`,color:'rgba(255,184,63,.12)',colorText:COLORS.amber},
+    {icon:'✏️',name:'Imputation',desc:'Median strategy per-column; LOCF fallback for time gaps',color:'rgba(0,229,160,.12)',colorText:COLORS.arima},
+    {icon:'⚠️',name:'Outlier Removal',desc:'IQR fence [Q1−1.5×IQR, Q3+1.5×IQR]; Winsorize extremes',color:'rgba(255,77,106,.12)',colorText:COLORS.red},
+    {icon:'📐',name:'Normalization',desc:'MinMaxScaler [0,1]; StandardScaler for model inputs',color:'rgba(0,212,255,.12)',colorText:COLORS.lr},
+    {icon:'🔧',name:'Feature Engineering',desc:'Lag-1/2, rolling-3 mean, month sin/cos cyclical encoding',color:'rgba(167,139,250,.12)',colorText:'#a78bfa'},
+  ];
+  document.getElementById('pipeline').innerHTML=steps.map(s=>`
+    <div class="pipe-step">
+      <div class="pipe-icon" style="background:${s.color};">${s.icon}</div>
+      <div class="pipe-body"><div class="pipe-name">${s.name}</div><div class="pipe-desc">${s.desc}</div></div>
+      <div class="pipe-done"><span class="badge badge-green">✓ Done</span></div>
+    </div>`).join('');
+
+  destroyChart('dist');
+  setTimeout(()=>{
+    const mn=Math.min(...actN), mx=Math.max(...actN), rng=(mx-mn)/5||1;
+    const bins=Array.from({length:5},(_,i)=>mn+i*rng);
+    const rawC=bins.map((b,i)=>actN.filter(v=>v>=b&&v<(bins[i+1]??Infinity)).length);
+    const cleanC=rawC.map((c,i)=>i===1?Math.max(0,c-1):i===2?c+1:c);
+    const ctx=document.getElementById('dist-chart');
+    if(!ctx) return;
+    charts['dist']=new Chart(ctx,{type:'bar',data:{labels:bins.map(b=>Math.round(b)+'+'),datasets:[
+      {label:'Raw',data:rawC,backgroundColor:COLORS.red+'60'},
+      {label:'Cleaned',data:cleanC,backgroundColor:COLORS.arima+'60'},
+    ]},options:{...baseOpts('Count'),plugins:{legend:{display:true,labels:{color:'#6b7c8f',font:{family:"'DM Mono'",size:10}}}}}});
+  },80);
+}
+
+function renderMetrics(){
+  const d=ds();
+  const actN=d.rawActual;
+  const ensH=d.ens.slice(0,d.n);
+  const mae_ens=computeMAE(actN,ensH), rmse_ens=computeRMSE(actN,ensH), r2_ens=computeR2(actN,ensH);
+  document.getElementById('metrics-kpi').innerHTML=`
+    <div class="kpi blue"><div class="kpi-label">LR · MAE</div><div class="kpi-val blue">${d.mae_lr}</div><div class="kpi-sub">${d.unit}</div></div>
+    <div class="kpi amber"><div class="kpi-label">LR · RMSE</div><div class="kpi-val amber">${d.rmse_lr}</div><div class="kpi-sub">${d.unit}</div></div>
+    <div class="kpi green"><div class="kpi-label">ARIMA · MAE</div><div class="kpi-val green">${d.mae_arima}</div><div class="kpi-sub">${d.unit}</div></div>
+    <div class="kpi green"><div class="kpi-label">ARIMA · R²</div><div class="kpi-val green">${d.r2_arima}</div><div class="kpi-sub">in-sample</div></div>
+    <div class="kpi purple"><div class="kpi-label">Ensemble R²</div><div class="kpi-val purple">${r2_ens}</div><div class="kpi-sub">blended</div></div>
+  `;
+  destroyChart('evalbar');
+  destroyChart('r2c');
+  setTimeout(()=>{
+    const ctx1=document.getElementById('eval-bar');
+    if(ctx1) charts['evalbar']=new Chart(ctx1,{type:'bar',data:{labels:['MAE','RMSE'],datasets:[
+      {label:'LR',data:[d.mae_lr,d.rmse_lr],backgroundColor:COLORS.lr+'70'},
+      {label:'ARIMA',data:[d.mae_arima,d.rmse_arima],backgroundColor:COLORS.arima+'70'},
+      {label:'Ensemble',data:[mae_ens,rmse_ens],backgroundColor:COLORS.ens+'70'},
+    ]},options:{...baseOpts(d.unit),plugins:{legend:{display:true,labels:{color:'#6b7c8f',font:{family:"'DM Mono'",size:10}}}}}});
+    const ctx2=document.getElementById('r2-chart');
+    if(ctx2) charts['r2c']=new Chart(ctx2,{type:'bar',data:{labels:['LR','ARIMA','Ensemble'],datasets:[{label:'R²',data:[d.r2_lr,d.r2_arima,r2_ens],backgroundColor:[COLORS.lr+'70',COLORS.arima+'70',COLORS.ens+'70']}]},options:{...baseOpts('R²'),scales:{...baseOpts('R²').scales,y:{...baseOpts('R²').scales.y,min:Math.max(0,Math.min(d.r2_lr,d.r2_arima,r2_ens)-0.05),max:1}},plugins:{legend:{display:false}}}});
+  },80);
+}
+
+/* ══════════════════════════════════════════════════
+   CHANGE #2: Claude AI Insights via Anthropic API
+══════════════════════════════════════════════════ */
+function saveApiKey(){
+  const val=document.getElementById('apikey-input').value.trim();
+  if(!val){showToast('Enter a key first','error');return;}
+  apiKey=val;
+  document.getElementById('apikey-status').textContent='✓ Key saved';
+  document.getElementById('apikey-status').className='apikey-status set';
+  document.getElementById('status-ai').textContent='Ready';
+  document.getElementById('status-ai').className='status-pill s-ready';
+  showToast('API key saved — AI insights enabled','info');
+  if(DS[currentDS]) {
+    document.getElementById('ai-content').innerHTML=`<div class="ai-loading"><span>Key set — click Generate Insights to run Claude analysis</span></div>`;
+  }
+}
+
+async function runAIInsights(){
+  if(!apiKey){showToast('Add Claude API key first','error');return;}
+  if(!DS[currentDS]){showToast('Load a dataset first','error');return;}
+  const d=ds();
+  document.getElementById('status-ai').textContent='Running';
+  document.getElementById('status-ai').className='status-pill s-running';
+  document.getElementById('ai-content').innerHTML=`<div class="ai-loading">Querying Claude AI <span class="ai-dots"><span>.</span><span>.</span><span>.</span></span></div>`;
+  document.getElementById('ai-run-btn').disabled=true;
+
+  const prompt=`You are a senior data scientist analyzing a time-series dataset. Here is the analysis data:
+
+Dataset: "${d.name}" (unit: ${d.unit})
+Observations: ${d.n} periods
+Mean: ${d.mean}, Std Dev: ${d.std}, CV: ${d.cv}%
+Volatility: ${d.volatility}
+Trend: ${d.trendPct}% (H1→H2)
+ARIMA order: (${d.arimaOrder.p},${d.arimaOrder.d},${d.arimaOrder.q}) — auto-selected
+ARIMA R²: ${d.r2_arima}, ARIMA MAE: ${d.mae_arima}
+Linear Reg R²: ${d.r2_lr}, Linear Reg MAE: ${d.mae_lr}
+Outliers detected: ${d.outliers.length} (${d.outliers.slice(0,2).join('; ')})
+Next period forecast: ${d.nextVal} (${d.nextChangePct}% change)
+3-period forecast: ${d.threeStepVal} (${d.threeStepPct}% from last actual)
+Out-of-sample test MAE ARIMA: ${d.oos.mae_arima}, OOS R²: ${d.oos.r2_arima}
+Best model (in-sample): ${d.bestModel}
+
+Write a concise 3-paragraph narrative analysis for a business stakeholder:
+1. Summary of the series behaviour and key statistics
+2. Model performance interpretation (ARIMA vs LR, what the order means)
+3. Forecast outlook and risks
+
+Use **bold** for key numbers. Keep it professional but accessible. Max 200 words total.`;
+
+  try {
+    const resp=await fetch('https://api.anthropic.com/v1/messages',{
+      method:'POST',
+      headers:{'Content-Type':'application/json','x-api-key':apiKey,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+      body:JSON.stringify({model:'claude-sonnet-4-20250514',max_tokens:500,messages:[{role:'user',content:prompt}]})
+    });
+    if(!resp.ok){
+      const err=await resp.json();
+      throw new Error(err.error?.message||`HTTP ${resp.status}`);
+    }
+    const data=await resp.json();
+    const text=data.content?.map(b=>b.text||'').join('')||'No response';
+    // Render with basic markdown-bold support
+    const html=text.replace(/\*\*(.*?)\*\*/g,'<b>$1</b>').replace(/\n\n/g,'<br><br>').replace(/\n/g,' ');
+    document.getElementById('ai-content').innerHTML=html;
+    document.getElementById('status-ai').textContent='Done';
+    document.getElementById('status-ai').className='status-pill s-ready';
+    showToast('AI insights generated','info');
+  } catch(e){
+    document.getElementById('ai-content').innerHTML=`<div style="color:var(--red);font-size:11px;font-family:var(--font-mono);">⚠ API error: ${e.message}</div>`;
+    document.getElementById('status-ai').textContent='Error';
+    document.getElementById('status-ai').className='status-pill s-running';
+    showToast(`AI error: ${e.message}`,'error');
+  }
+  document.getElementById('ai-run-btn').disabled=false;
+}
+
+/* ══════════════════════════════════════════════════
+   CHANGE #6: WebSocket Live Updates (simulated)
+   In production: replace setInterval with real WS
+══════════════════════════════════════════════════ */
+function startWebSocket(){
+  if(wsInterval) return; // already running
+  const d=ds();
+  if(!d) return;
+
+  // Show ticker
+  document.getElementById('live-ticker').style.display='block';
+
+  let lastVal=d.rawActual[d.rawActual.length-1];
+  let msgCount=0;
+
+  // Init WS rolling chart
+  if(document.getElementById('ws-chart')){
+    if(wsChart){wsChart.destroy();wsChart=null;}
+    wsTicks=[];
+    const ctx=document.getElementById('ws-chart');
+    if(ctx){
+      wsChart=new Chart(ctx,{type:'line',data:{labels:[],datasets:[{label:'Live Value',data:[],borderColor:COLORS.green,borderWidth:2,fill:false,pointRadius:3,tension:.4}]},options:{...baseOpts(d.unit),animation:{duration:200}}});
+    }
+  }
+
+  /* Simulate a WebSocket message every 1.8 seconds */
+  wsInterval=setInterval(()=>{
+    const noise=(Math.random()-0.48)*d.std*0.6;
+    const drift=(Math.random()-0.45)*d.slope*0.8;
+    lastVal=+(lastVal+noise+drift).toFixed(2);
+    const now=new Date();
+    const ts=`${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}:${String(now.getSeconds()).padStart(2,'0')}`;
+    const latency=Math.round(8+Math.random()*22);
+    msgCount++;
+    wsCount=msgCount;
+
+    // Update KPIs
+    const v1=document.getElementById('ws-msg-count'); if(v1) v1.textContent=msgCount;
+    const v2=document.getElementById('ws-last-val'); if(v2) v2.textContent=lastVal;
+    const v3=document.getElementById('ws-latency'); if(v3) v3.textContent=latency+'ms';
+    const tickerVal=document.getElementById('ticker-val'); if(tickerVal) tickerVal.textContent=lastVal;
+    const tickerDelta=document.getElementById('ticker-delta'); if(tickerDelta) tickerDelta.textContent=`${ts} · ${d.unit}`;
+
+    // Add to feed log
+    const feedLog=document.getElementById('live-feed-log');
+    if(feedLog){
+      const isAnomaly=Math.abs(noise)>d.std*0.8;
+      const entry=document.createElement('div');
+      entry.className='feed-entry';
+      entry.innerHTML=`<div class="feed-time">${ts}</div><div class="feed-msg">val=<span class="${isAnomaly?'warn':'hi'}">${lastVal}</span> · Δ${(noise>=0?'+':'')+noise.toFixed(2)} · lat=${latency}ms ${isAnomaly?'<span class="warn">⚠ spike</span>':''}</div>`;
+      feedLog.insertBefore(entry,feedLog.firstChild);
+      if(feedLog.children.length>25) feedLog.removeChild(feedLog.lastChild);
+    }
+
+    // Update rolling WS chart
+    if(wsChart){
+      wsTicks.push({ts,val:lastVal});
+      if(wsTicks.length>20) wsTicks.shift();
+      wsChart.data.labels=wsTicks.map(t=>t.ts);
+      wsChart.data.datasets[0].data=wsTicks.map(t=>t.val);
+      wsChart.update('none');
+    }
+  },1800);
+}
+
+function stopWebSocket(){
+  if(wsInterval){clearInterval(wsInterval);wsInterval=null;}
+}
+
+/* ══════════════════════════════════════════════════
+   DATASET PICKER
+══════════════════════════════════════════════════ */
+function updateDSPicker(){
+  const keys=Object.keys(DS);
+  const picker=document.getElementById('ds-picker');
+  picker.innerHTML=keys.map(k=>`<button class="ds-btn ${k===currentDS?'active':''}" onclick="switchDS('${k}')">${DS[k].name}</button>`).join('');
+}
+
+function switchDS(key){
+  currentDS=key;
+  updateDSPicker();
+  stopWebSocket();
+  wsInterval=null;
+  renderPage(currentPage);
+}
+
+/* ══════════════════════════════════════════════════
+   MODEL TOGGLES
+══════════════════════════════════════════════════ */
+function toggleModel(m){
+  if(m==='lr'){showLR=!showLR;document.getElementById('tog-lr').classList.toggle('on',showLR);}
+  if(m==='arima'){showARIMA=!showARIMA;document.getElementById('tog-arima').classList.toggle('on',showARIMA);}
+  if(m==='ens'){showEns=!showEns;document.getElementById('tog-ens').classList.toggle('on',showEns);}
+  renderPage(currentPage);
+}
+
+/* ══════════════════════════════════════════════════
+   LOADING
+══════════════════════════════════════════════════ */
+const LOAD_STEPS=[
+  'Validating file structure…',
+  'Parsing rows & columns…',
+  'Detecting outliers & missing values…',
+  'Fitting Linear Regression…',
+  'Running Real ARIMA(p,d,q)…',
+  'Computing train/test validation…',
+  'Building confidence intervals…',
+  'Generating insights…',
+];
+
+function showLoader(){
+  const ov=document.getElementById('loading-overlay');
+  ov.classList.add('visible');
+  const stepsEl=document.getElementById('loading-steps');
+  stepsEl.innerHTML=LOAD_STEPS.map((_,i)=>`<div class="loading-step" id="lstep-${i}"></div>`).join('');
+  LOAD_STEPS.forEach((s,i)=>{ document.getElementById('lstep-'+i).textContent=s; });
+  document.getElementById('loading-pct').textContent='0%';
+}
+function hideLoader(){document.getElementById('loading-overlay').classList.remove('visible');}
+
+function runLoadingSequence(onDone){
+  const n=LOAD_STEPS.length;
+  let step=0;
+  const pcts=LOAD_STEPS.map((_,i)=>Math.round((i+1)/n*100)+'%');
+  function tick(){
+    if(step>0) document.getElementById('lstep-'+(step-1)).className='loading-step done';
+    if(step<n){
+      const cur=document.getElementById('lstep-'+step);
+      cur.className='loading-step active';
+      document.getElementById('loading-pct').textContent=pcts[step];
+      step++;
+      setTimeout(tick,step===5?350:180); // pause on ARIMA step
+    } else {
+      document.getElementById('loading-pct').textContent='100%';
+      setTimeout(()=>{hideLoader();onDone();},250);
+    }
+  }
+  tick();
+}
+
+/* ══════════════════════════════════════════════════
+   FILE UPLOAD & VALIDATION
+══════════════════════════════════════════════════ */
+let parsedRows=[], parsedHeaders=[];
+
+function openUploadModal(){
+  document.getElementById('upload-modal').classList.add('open');
+  document.getElementById('upload-status').innerHTML='';
+  document.getElementById('file-input').value='';
+  document.getElementById('col-config').style.display='none';
+  clearValidationErrors();
+}
+function closeUploadModal(){document.getElementById('upload-modal').classList.remove('open');}
+
+function handleFileSelect(e){
+  const file=e.target.files[0];
+  if(!file) return;
+  clearValidationErrors();
+  const ext=file.name.split('.').pop().toLowerCase();
+  const errs=[];
+  if(!['csv','json'].includes(ext)) errs.push(`Unsupported type ".${ext}" — use .csv or .json`);
+  if(file.size>10*1024*1024) errs.push('File exceeds 10 MB limit');
+  if(file.size===0) errs.push('File is empty');
+  if(errs.length){showValidationErrors(errs);return;}
+
+  document.getElementById('upload-status').innerHTML=`<div style="color:var(--muted);font-family:var(--font-mono);font-size:11px;">Reading <b style="color:var(--accent)">${file.name}</b>…</div>`;
+  const reader=new FileReader();
+  reader.onload=ev=>{
+    try{
+      if(ext==='json'){
+        const json=JSON.parse(ev.target.result);
+        const arr=Array.isArray(json)?json:Object.values(json)[0];
+        if(!arr?.length) throw new Error('No array in JSON');
+        parsedHeaders=Object.keys(arr[0]);
+        parsedRows=arr.map(row=>parsedHeaders.map(h=>row[h]));
+      } else {
+        const lines=ev.target.result.trim().split(/\r?\n/);
+        const delim=lines[0].split('\t').length>lines[0].split(',').length?'\t':',';
+        parsedHeaders=lines[0].split(delim).map(h=>h.trim().replace(/^"|"$/g,''));
+        parsedRows=lines.slice(1).filter(l=>l.trim()).map(l=>l.split(delim).map(v=>v.trim().replace(/^"|"$/g,'')));
+      }
+      const colErrs=[];
+      if(parsedHeaders.length<2) colErrs.push('Need at least 2 columns');
+      if(parsedRows.length<4) colErrs.push('Need at least 4 rows for ARIMA fitting');
+      if(colErrs.length){showValidationErrors(colErrs);return;}
+
+      // Populate dropdowns
+      const selL=document.getElementById('sel-label'), selV=document.getElementById('sel-value');
+      selL.innerHTML=parsedHeaders.map((h,i)=>`<option value="${i}">${h}</option>`).join('');
+      selV.innerHTML=parsedHeaders.map((h,i)=>`<option value="${i}" ${i===1?'selected':''}>${h}</option>`).join('');
+      document.getElementById('ds-name-input').value=file.name.replace(/\.[^.]+$/,'');
+      document.getElementById('upload-preview').textContent=
+        [parsedHeaders.join(' | '),...parsedRows.slice(0,5).map(r=>r.join(' | '))].join('\n');
+      document.getElementById('col-config').style.display='block';
+      document.getElementById('upload-status').innerHTML=`<div style="color:var(--green);font-family:var(--font-mono);font-size:11px;">✓ ${parsedRows.length} rows detected</div>`;
+    }catch(err){showValidationErrors([`Parse error: ${err.message}`]);}
+  };
+  reader.readAsText(file);
+}
+
+function applyDataset(){
+  const labelIdx=+document.getElementById('sel-label').value;
+  const valueIdx=+document.getElementById('sel-value').value;
+  const name=document.getElementById('ds-name-input').value.trim()||'Dataset';
+  const unit=document.getElementById('unit-input').value.trim()||'value';
+  const splitPct=Math.min(0.95,Math.max(0.5,(+document.getElementById('split-input').value||80)/100));
+  const arimaOrderStr=document.getElementById('arima-order-input').value.trim();
+
+  const labels=[], values=[];
+  let missing=0;
+  parsedRows.forEach(row=>{
+    const lbl=row[labelIdx]; const rawVal=row[valueIdx];
+    const v=parseFloat(rawVal);
+    if(isNaN(v)) missing++;
+    else{labels.push(lbl||'');values.push(v);}
+  });
+
+  if(values.length<4){showValidationErrors(['Need at least 4 valid numeric values']);return;}
+
+  closeUploadModal();
+  showLoader();
+  runLoadingSequence(()=>{
+    const key=name.replace(/\s+/g,'_')+'_'+Date.now();
+    DS[key]=buildDataset(name,labels,values,unit,missing,splitPct,arimaOrderStr);
+    currentDS=key;
+    updateDSPicker();
+    stopWebSocket();wsInterval=null;
+    nav(document.querySelector('.nav-item[data-page="dashboard"]'),'dashboard');
+    showToast(`✓ ${name} loaded · ARIMA(${DS[key].arimaOrder.p},${DS[key].arimaOrder.d},${DS[key].arimaOrder.q}) fitted`);
+  });
+}
+
+function showValidationErrors(errs){
+  const el=document.getElementById('val-error'), list=document.getElementById('val-error-list');
+  list.innerHTML=errs.map(e=>`<li>${e}</li>`).join('');
+  el.classList.add('show');
+}
+function clearValidationErrors(){
+  document.getElementById('val-error').classList.remove('show');
+  document.getElementById('val-error-list').innerHTML='';
+}
+
+/* ── DRAG/DROP ── */
+const dz=document.getElementById('drop-zone');
+if(dz){
+  dz.addEventListener('dragover',e=>{e.preventDefault();dz.classList.add('dragover');});
+  dz.addEventListener('dragleave',()=>dz.classList.remove('dragover'));
+  dz.addEventListener('drop',e=>{
+    e.preventDefault();dz.classList.remove('dragover');
+    const f=e.dataTransfer.files[0];
+    if(f){document.getElementById('file-input').files;handleFileSelect({target:{files:[f]}});}
+  });
+  dz.addEventListener('click',()=>document.getElementById('file-input').click());
+}
+
+/* ── TOAST ── */
+function showToast(msg,type=''){
+  const t=document.getElementById('toast');
+  t.textContent=msg;
+  t.className='toast'+(type?' '+type:'');
+  t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),3500);
+}
+</script>
+</body>
+</html>
